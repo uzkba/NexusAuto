@@ -19,7 +19,7 @@ interface ErrorPayload {
     errors?: { field?: unknown; message?: unknown }[];
 }
 
-async function parseErrorResponse(res: Response): Promise<Error> {
+export async function parseErrorResponse(res: Response): Promise<Error> {
     const body = (await res.json().catch(() => null)) as ErrorPayload | null;
 
     if (res.status === 422 && Array.isArray(body?.errors) && body.errors.length > 0) {
