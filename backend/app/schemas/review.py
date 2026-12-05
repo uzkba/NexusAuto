@@ -59,3 +59,17 @@ class MyReviewStatusOut(BaseModel):
     has_contact: bool
     reason: Literal["contact_required"] | None
     review: ReviewOut | None
+
+
+class ReviewReportIn(BaseModel):
+    reason: str
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_reason(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Informe o motivo da denúncia.")
+        if len(trimmed) > 500:
+            raise ValueError("O motivo deve ter no máximo 500 caracteres.")
+        return trimmed

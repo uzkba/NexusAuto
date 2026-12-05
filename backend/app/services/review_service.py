@@ -5,7 +5,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import ContactLog, Instructor, Review, User
+from app.models import ContactLog, Instructor, Review, ReviewReport, User
 from app.schemas.review import MyReviewStatusOut, ReviewIn, ReviewOut
 from app.services.instructor_visibility import approved_only
 
@@ -23,6 +23,14 @@ class ReviewAlreadyExistsError(Exception):
 
 
 class ReviewNotFoundError(Exception):
+    pass
+
+
+class ReviewReportNotFoundError(Exception):
+    pass
+
+
+class ReviewAlreadyReportedError(Exception):
     pass
 
 
@@ -130,3 +138,18 @@ def update_review(
     db.commit()
     db.refresh(review)
     return ReviewOut.model_validate(review)
+
+
+def report_review(db: Session, reporter_id: UUID, review_id: int, reason: str) -> None:
+    review = db.get(Review, review_id)
+    if review is None or review.hidden:
+        raise ReviewReportNotFoundError
+    report = ReviewReport(review_id=review_id, reporter_id=reporter_id, reason=reason)
+    db.add(report)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if "uq_review_reports_review_reporter" in str(exc.orig):
+            raise ReviewAlreadyReportedError from None
+        raise

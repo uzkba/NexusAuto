@@ -106,6 +106,22 @@ export async function updateAvaliacao(
     return (await res.json()) as ReviewOut;
 }
 
+export async function denunciarAvaliacao(
+    instructorId: string,
+    reviewId: number,
+    reason: string,
+): Promise<void> {
+    const res = await fetch(
+        `${BASE_URL}/instrutores/${instructorId}/avaliacoes/${reviewId}/denuncias`,
+        {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ reason }),
+        },
+    );
+    if (!res.ok) throw await parseErrorResponse(res);
+}
+
 function isTerminalStatus(error: unknown): boolean {
     return (
         error instanceof ApiError &&
