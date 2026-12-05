@@ -186,7 +186,7 @@ export default function InstrutorPerfilPage() {
                     title="Avaliar instrutor"
                     className="md:col-span-2 lg:col-span-3"
                 >
-                    <ReviewSection key={p.id} instructorId={p.id} />
+                    <ReviewSection key={p.id} instructorId={p.id} reviews={p.reviews.items} />
                 </Section>
 
             </div>
