@@ -74,6 +74,20 @@ export interface Terrain {
     code: string;
 }
 
+export interface CompatibilityTag {
+    kind: "city" | "vehicle" | "objective";
+    code: string;
+    label: string;
+}
+
+export interface InstructorCompatibility {
+    score: number;
+    is_perfect_match: boolean;
+    matched_criteria: number;
+    total_criteria: number;
+    tags: CompatibilityTag[];
+}
+
 export interface InstructorCard {
     id: string;
     display_name: string;
@@ -84,6 +98,7 @@ export interface InstructorCard {
     vehicle_types: string[];
     rating_average: number | null;
     rating_count: number;
+    compatibility?: InstructorCompatibility | null;
 }
 
 export interface InstructorSearchResult {
@@ -92,4 +107,7 @@ export interface InstructorSearchResult {
     page: number;
     page_size: number;
     default_city: City | null;
+    personalized?: boolean;
+    has_perfect_match?: boolean | null;
+    guidance_message?: string | null;
 }

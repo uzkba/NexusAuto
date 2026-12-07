@@ -6,6 +6,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { PageFrame } from "../components/PageFrame";
 import { CityCombobox } from "../../students/components/CityCombobox";
 import { FiltersPanel } from "../components/FiltersPanel";
+import { CompatibilityGuidanceBanner } from "../components/CompatibilityGuidanceBanner";
 import {
     InstructorCardSkeleton,
     InstructorResultCard,
@@ -22,6 +23,8 @@ import {
 } from "../searchOptions";
 
 const LABEL = "text-[11px] font-bold uppercase tracking-[0.18em] text-soft";
+const DEFAULT_GUIDANCE_MESSAGE =
+    "Não encontramos um instrutor que atenda a todas as suas preferências ao mesmo tempo. Os resultados abaixo estão ordenados pelos perfis mais compatíveis — você pode ajustar os filtros, buscar em todo o estado ou atualizar suas preferências.";
 
 export function InstructorSearchPage() {
     const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -213,14 +216,22 @@ export function InstructorSearchPage() {
                         className="sticky top-0 z-20 -mx-5 bg-cream/95 px-5 py-3 backdrop-blur md:-mx-8 md:px-8 lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
                     >
                         <div className="flex items-center justify-between gap-3">
-                            <p
-                                aria-live="polite"
-                                className="text-sm font-semibold"
-                            >
-                                {data
-                                    ? `${data.total} ${data.total === 1 ? "instrutor" : "instrutores"}`
-                                    : "Buscando..."}
-                            </p>
+                            <div>
+                                <p
+                                    aria-live="polite"
+                                    className="text-sm font-semibold"
+                                >
+                                    {data
+                                        ? `${data.total} ${data.total === 1 ? "instrutor" : "instrutores"}`
+                                        : "Buscando..."}
+                                </p>
+                                {data?.personalized && data.total > 0 && (
+                                    <p className="mt-0.5 text-xs font-medium text-soft">
+                                        Ordenados por compatibilidade com seu
+                                        perfil
+                                    </p>
+                                )}
+                            </div>
                             <button
                                 type="button"
                                 aria-haspopup="dialog"
@@ -325,6 +336,25 @@ export function InstructorSearchPage() {
                             }}
                         />
                     )}
+
+                    {data &&
+                        data.total > 0 &&
+                        data.personalized &&
+                        data.has_perfect_match === false && (
+                            <CompatibilityGuidanceBanner
+                                message={
+                                    data.guidance_message ??
+                                    DEFAULT_GUIDANCE_MESSAGE
+                                }
+                                hasFilters={count > 0}
+                                widenUf={place?.uf ?? null}
+                                onClearFilters={clearFilters}
+                                onWiden={() => {
+                                    if (place)
+                                        update({ city: null, uf: place.uf });
+                                }}
+                            />
+                        )}
 
                     {data && data.items.length > 0 && (
                         <ul
