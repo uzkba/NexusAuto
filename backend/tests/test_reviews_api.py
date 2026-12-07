@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.models import ContactLog, Instructor, Student, User
+from app.models import ContactLog, Instructor, Review, ReviewReport, Student, User
 from app.seed import CARLOS_ID, MARCOS_ID, PATOS, PAULO_ID, _extra_id, seed_all
 from app.services import review_service
 
@@ -393,18 +393,122 @@ def test_public_profile_reflects_created_and_edited_reviews(client, db, login_as
     login_as(student)
     assert client.post(_url_base(ANA_ID), json={"rating": 4}).status_code == 201
     after_one = client.get(f"/instrutores/{ANA_ID}").json()["reviews"]
-    assert after_one == {"average": 4.0, "count": 1, "items": []}
+    assert after_one["average"] == 4.0
+    assert after_one["count"] == 1
+    assert len(after_one["items"]) == 1
+    assert after_one["items"][0]["rating"] == 4
+    assert after_one["items"][0]["author_name"] == student.display_name
 
     login_as(student2)
     assert client.post(_url_base(ANA_ID), json={"rating": 5}).status_code == 201
     after_two = client.get(f"/instrutores/{ANA_ID}").json()["reviews"]
-    assert after_two == {"average": 4.5, "count": 2, "items": []}
+    assert after_two["average"] == 4.5
+    assert after_two["count"] == 2
+    assert {item["rating"] for item in after_two["items"]} == {4, 5}
+    assert {item["author_name"] for item in after_two["items"]} == {
+        student.display_name,
+        student2.display_name,
+    }
 
     # Edita a primeira avaliação de 4 para 2 -> média cai para 3.5, count continua 2
     login_as(student)
     assert client.put(_url_minha(ANA_ID), json={"rating": 2}).status_code == 200
     after_edit = client.get(f"/instrutores/{ANA_ID}").json()["reviews"]
-    assert after_edit == {"average": 3.5, "count": 2, "items": []}
+    assert after_edit["average"] == 3.5
+    assert after_edit["count"] == 2
+    assert sorted(item["rating"] for item in after_edit["items"]) == [2, 5]
 
     # Confirma que não duplicou e o instrutor continua íntegro
     assert db.get(Instructor, ANA_ID) is not None
+
+
+def test_student_can_report_another_students_review(client, db, login_as, student):
+    author = _create_student_with_profile(db)
+    _add_contact(db, author.id, ANA_ID)
+    login_as(author)
+    created = client.post(_url_base(ANA_ID), json={"rating": 1, "comment": "Ruim"})
+    assert created.status_code == 201
+    review_id = created.json()["id"]
+
+    login_as(student)
+    url = f"{_url_base(ANA_ID)}/{review_id}/denuncias"
+    response = client.post(url, json={"reason": "Comentário ofensivo"})
+
+    assert response.status_code == 202
+    report = db.query(ReviewReport).one()
+    assert report.review_id == review_id
+    assert report.reporter_id == student.id
+    assert report.reason == "Comentário ofensivo"
+    assert report.resolved_at is None
+
+    duplicate = client.post(url, json={"reason": "Denúncia repetida"})
+    assert duplicate.status_code == 409
+
+
+def test_report_review_of_unapproved_or_deleted_instructor_returns_404(
+    client, db, login_as, student
+):
+    author = _create_student_with_profile(db)
+    pending_review = Review(
+        student_id=author.id,
+        instructor_id=MARCOS_ID,
+        rating=2,
+        comment="Avaliação de instrutor pendente",
+    )
+    db.add(pending_review)
+    db.commit()
+
+    login_as(student)
+    r_pending = client.post(
+        f"{_url_base(MARCOS_ID)}/{pending_review.id}/denuncias",
+        json={"reason": "Conteúdo impróprio"},
+    )
+    assert r_pending.status_code == 404
+    assert r_pending.json() == {"detail": "Instrutor não encontrado."}
+
+    # Instrutor aprovado soft-deleted também retorna 404
+    carlos_review = db.query(Review).filter(Review.instructor_id == CARLOS_ID).first()
+    assert carlos_review is not None
+    carlos_user = db.get(User, CARLOS_ID)
+    carlos_user.deleted_at = datetime.now(UTC)
+    db.commit()
+
+    r_deleted = client.post(
+        f"{_url_base(CARLOS_ID)}/{carlos_review.id}/denuncias",
+        json={"reason": "Conteúdo impróprio"},
+    )
+    assert r_deleted.status_code == 404
+    assert r_deleted.json() == {"detail": "Instrutor não encontrado."}
+
+
+def test_student_without_profile_cannot_report_review_returns_403(
+    client, db, login_as, aluno
+):
+    carlos_review = db.query(Review).filter(Review.instructor_id == CARLOS_ID).first()
+    assert carlos_review is not None
+
+    login_as(aluno)
+    r = client.post(
+        f"{_url_base(CARLOS_ID)}/{carlos_review.id}/denuncias",
+        json={"reason": "Comentário inadequado"},
+    )
+    assert r.status_code == 403
+    assert r.json() == {
+        "detail": "Complete seu perfil de aluno para denunciar uma avaliação."
+    }
+    assert db.query(ReviewReport).count() == 0
+
+
+def test_report_hidden_review_returns_404(client, db, login_as, student):
+    carlos_review = db.query(Review).filter(Review.instructor_id == CARLOS_ID).first()
+    assert carlos_review is not None
+    carlos_review.hidden = True
+    db.commit()
+
+    login_as(student)
+    r = client.post(
+        f"{_url_base(CARLOS_ID)}/{carlos_review.id}/denuncias",
+        json={"reason": "Conteúdo oculto"},
+    )
+    assert r.status_code == 404
+    assert r.json() == {"detail": "Avaliação não encontrada."}

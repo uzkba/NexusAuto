@@ -19,7 +19,7 @@ interface ErrorPayload {
     errors?: { field?: unknown; message?: unknown }[];
 }
 
-async function parseErrorResponse(res: Response): Promise<Error> {
+export async function parseErrorResponse(res: Response): Promise<Error> {
     const body = (await res.json().catch(() => null)) as ErrorPayload | null;
 
     if (res.status === 422 && Array.isArray(body?.errors) && body.errors.length > 0) {
@@ -104,6 +104,22 @@ export async function updateAvaliacao(
     );
     if (!res.ok) throw await parseErrorResponse(res);
     return (await res.json()) as ReviewOut;
+}
+
+export async function denunciarAvaliacao(
+    instructorId: string,
+    reviewId: number,
+    reason: string,
+): Promise<void> {
+    const res = await fetch(
+        `${BASE_URL}/instrutores/${instructorId}/avaliacoes/${reviewId}/denuncias`,
+        {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ reason }),
+        },
+    );
+    if (!res.ok) throw await parseErrorResponse(res);
 }
 
 function isTerminalStatus(error: unknown): boolean {

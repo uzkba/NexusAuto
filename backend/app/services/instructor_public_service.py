@@ -80,6 +80,13 @@ def get_public_profile(
         )
     ).one()
 
+    review_rows = db.execute(
+        select(Review, User.display_name)
+        .join(User, User.id == Review.student_id)
+        .where(Review.instructor_id == instructor_id, Review.hidden.is_(False))
+        .order_by(Review.created_at.desc(), Review.id.desc())
+    ).all()
+
     return InstructorPublicOut(
         id=instructor.user_id,
         display_name=instructor.user.display_name,
@@ -108,6 +115,15 @@ def get_public_profile(
         reviews=ReviewsOut(
             average=round(float(average), 1) if average is not None else None,
             count=count,
-            items=[],
+            items=[
+                {
+                    "id": review.id,
+                    "rating": review.rating,
+                    "comment": review.comment,
+                    "created_at": review.created_at,
+                    "author_name": author_name,
+                }
+                for review, author_name in review_rows
+            ],
         ),
     )

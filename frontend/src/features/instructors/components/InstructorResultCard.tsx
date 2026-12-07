@@ -14,12 +14,20 @@ export function InstructorResultCard({ instructor: i }: { instructor: Instructor
     const shown = i.cities.slice(0, 2).map((c) => c.name).join(", ");
     const extra = i.cities.length - 2;
     const uf = i.cities[0]?.uf;
+    const compatibility = i.compatibility ?? null;
+    const isPerfectMatch = compatibility?.is_perfect_match ?? false;
+    const compatibilityTags = compatibility?.tags ?? [];
+    const showCompatibility = isPerfectMatch || compatibilityTags.length > 0;
 
     return (
         <li>
             <Link
                 to={`/instrutores/${i.id}`}
-                className="group flex gap-4 rounded-[28px] border border-line bg-white p-4 shadow-sm transition motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:p-5"
+                className={`group flex gap-4 rounded-[28px] border bg-white p-4 shadow-sm transition motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:p-5 ${
+                    isPerfectMatch
+                        ? "border-ok-border ring-1 ring-ok-border/60"
+                        : "border-line"
+                }`}
             >
                 <div className="relative shrink-0 self-start">
                     {i.photo_url ? (
@@ -93,6 +101,39 @@ export function InstructorResultCard({ instructor: i }: { instructor: Instructor
                             </span>
                         ))}
                     </div>
+
+                    {showCompatibility && (
+                        <div
+                            aria-label="Compatibilidade com seu perfil"
+                            className="mt-3 flex flex-wrap gap-1.5"
+                        >
+                            {isPerfectMatch && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-ok px-2.5 py-1 text-xs font-bold text-white">
+                                    Compatibilidade total
+                                </span>
+                            )}
+                            {compatibilityTags.map((tag) => (
+                                <span
+                                    key={tag.code}
+                                    className="inline-flex items-center gap-1 rounded-full border border-ok-border bg-ok-bg px-2.5 py-1 text-xs font-semibold text-ok"
+                                >
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        className="size-3.5 shrink-0"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.6"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="m5 12.5 4.5 4.5L19 7.5" />
+                                    </svg>
+                                    {tag.label}
+                                </span>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </Link>
         </li>

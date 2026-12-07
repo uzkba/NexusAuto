@@ -6,10 +6,12 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { PageFrame } from "../components/PageFrame";
 import { CityCombobox } from "../../students/components/CityCombobox";
 import { FiltersPanel } from "../components/FiltersPanel";
+import { CompatibilityGuidanceBanner } from "../components/CompatibilityGuidanceBanner";
 import {
     InstructorCardSkeleton,
     InstructorResultCard,
 } from "../components/InstructorResultCard";
+import { SearchEmptyState } from "../components/SearchEmptyState";
 import { listTerrains, searchInstructors } from "../searchApi";
 import {
     EMPTY_FILTERS,
@@ -21,6 +23,8 @@ import {
 } from "../searchOptions";
 
 const LABEL = "text-[11px] font-bold uppercase tracking-[0.18em] text-soft";
+const DEFAULT_GUIDANCE_MESSAGE =
+    "Não encontramos um instrutor que atenda a todas as suas preferências ao mesmo tempo. Os resultados abaixo estão ordenados pelos perfis mais compatíveis — você pode ajustar os filtros, buscar em todo o estado ou atualizar suas preferências.";
 
 export function InstructorSearchPage() {
     const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -95,6 +99,20 @@ export function InstructorSearchPage() {
 
     const showStateHint = !filters.city && !!filters.uf;
     const showDefaultHint = noLocation && !!data?.default_city;
+
+    const place = filters.city
+        ? {
+              label: `${filters.city.name} - ${filters.city.uf}`,
+              uf: filters.city.uf,
+          }
+        : noLocation && data?.default_city
+          ? {
+                label: `${data.default_city.name} - ${data.default_city.uf}`,
+                uf: data.default_city.uf,
+            }
+          : null;
+    const placeLabel =
+        place?.label ?? (filters.uf ? `todo o estado (${filters.uf})` : null);
 
     const hero = (
         <div className="relative z-30 mx-auto max-w-6xl px-5 pb-8 pt-4 md:px-8 md:pb-10 md:pt-6">
@@ -198,14 +216,22 @@ export function InstructorSearchPage() {
                         className="sticky top-0 z-20 -mx-5 bg-cream/95 px-5 py-3 backdrop-blur md:-mx-8 md:px-8 lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
                     >
                         <div className="flex items-center justify-between gap-3">
-                            <p
-                                aria-live="polite"
-                                className="text-sm font-semibold"
-                            >
-                                {data
-                                    ? `${data.total} ${data.total === 1 ? "instrutor" : "instrutores"}`
-                                    : "Buscando..."}
-                            </p>
+                            <div>
+                                <p
+                                    aria-live="polite"
+                                    className="text-sm font-semibold"
+                                >
+                                    {data
+                                        ? `${data.total} ${data.total === 1 ? "instrutor" : "instrutores"}`
+                                        : "Buscando..."}
+                                </p>
+                                {data?.personalized && data.total > 0 && (
+                                    <p className="mt-0.5 text-xs font-medium text-soft">
+                                        Ordenados por compatibilidade com seu
+                                        perfil
+                                    </p>
+                                )}
+                            </div>
                             <button
                                 type="button"
                                 aria-haspopup="dialog"
@@ -298,27 +324,37 @@ export function InstructorSearchPage() {
                         </ul>
                     )}
 
-                    {data && data.items.length === 0 && (
-                        // placeholder: a 03.2 troca por "Ampliar filtros" e "Buscar em cidades vizinhas"
-                        <div className="mt-4 rounded-[28px] bg-chip p-8 text-center">
-                            <p className="text-lg font-bold">
-                                Nenhum instrutor encontrado
-                            </p>
-                            <p className="mx-auto mt-1 max-w-sm text-sm text-soft">
-                                Nenhum perfil atende a todos os filtros
-                                escolhidos.
-                            </p>
-                            {count > 0 && (
-                                <button
-                                    type="button"
-                                    onClick={clearFilters}
-                                    className="mt-4 min-h-11 rounded-2xl bg-ink px-5 text-sm font-bold text-white"
-                                >
-                                    Limpar filtros
-                                </button>
-                            )}
-                        </div>
+                    {data && data.total === 0 && (
+                        <SearchEmptyState
+                            placeLabel={placeLabel}
+                            hasFilters={count > 0}
+                            widenUf={place?.uf ?? null}
+                            dimmed={refreshing}
+                            onClearFilters={clearFilters}
+                            onWiden={() => {
+                                if (place) update({ city: null, uf: place.uf });
+                            }}
+                        />
                     )}
+
+                    {data &&
+                        data.total > 0 &&
+                        data.personalized &&
+                        data.has_perfect_match === false && (
+                            <CompatibilityGuidanceBanner
+                                message={
+                                    data.guidance_message ??
+                                    DEFAULT_GUIDANCE_MESSAGE
+                                }
+                                hasFilters={count > 0}
+                                widenUf={place?.uf ?? null}
+                                onClearFilters={clearFilters}
+                                onWiden={() => {
+                                    if (place)
+                                        update({ city: null, uf: place.uf });
+                                }}
+                            />
+                        )}
 
                     {data && data.items.length > 0 && (
                         <ul

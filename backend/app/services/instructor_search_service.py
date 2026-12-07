@@ -13,7 +13,16 @@ from app.models.instructor import (
     Vehicle,
 )
 from app.schemas.instructor_public import CityOut
-from app.schemas.instructor_search import InstructorCardOut, InstructorSearchOut
+from app.schemas.instructor_search import (
+    InstructorCardOut,
+    InstructorCompatibilityOut,
+    InstructorSearchOut,
+)
+from app.services.instructor_compatibility import (
+    compatibility_guidance,
+    compatibility_sort_key,
+    evaluate_compatibility,
+)
 from app.services.instructor_public_service import _photo_url
 from app.services.instructor_visibility import approved_only
 
@@ -31,8 +40,14 @@ class SearchFilters:
     periods: tuple[str, ...] = ()
 
 
+def get_student_profile(db: Session, viewer: User | None) -> Student | None:
+    if viewer is None or getattr(viewer, "role", None) != "aluno":
+        return None
+    return db.get(Student, viewer.id)
+
+
 def student_default_city(db: Session, viewer: User | None) -> int | None:
-    if viewer is None or viewer.role != "aluno":
+    if viewer is None or getattr(viewer, "role", None) != "aluno":
         return None
     return db.scalar(select(Student.city_ibge).where(Student.user_id == viewer.id))
 
@@ -69,13 +84,51 @@ def _conditions(f: SearchFilters) -> list:
     return conds
 
 
+def _load_ratings(db: Session, instructor_ids: list) -> dict:
+    if not instructor_ids:
+        return {}
+    rows = db.execute(
+        select(Review.instructor_id, func.avg(Review.rating), func.count(Review.id))
+        .where(Review.instructor_id.in_(instructor_ids), Review.hidden.is_(False))
+        .group_by(Review.instructor_id)
+    ).all()
+    return {r[0]: (float(r[1]), r[2]) for r in rows}
+
+
+def _build_card(
+    instructor: Instructor,
+    avg: float | None,
+    count: int,
+    compatibility: InstructorCompatibilityOut | None = None,
+) -> InstructorCardOut:
+    return InstructorCardOut(
+        id=instructor.user_id,
+        display_name=instructor.user.display_name,
+        photo_url=_photo_url(instructor.photo_key),
+        cities=[
+            CityOut(ibge_code=c.ibge_code, name=c.name, uf=c.uf)
+            for c in sorted(instructor.cities, key=lambda c: c.name)
+        ],
+        categories=sorted(c.category for c in instructor.categories),
+        terrains=sorted(t.code for t in instructor.terrains),
+        vehicle_types=sorted({v.type for v in instructor.vehicles}),
+        rating_average=round(avg, 1) if avg is not None else None,
+        rating_count=count,
+        compatibility=compatibility,
+    )
+
+
 def search_instructors(
     db: Session,
     filters: SearchFilters,
     page: int,
     page_size: int,
     default_city_ibge: int | None = None,
+    student: Student | None = None,
 ) -> InstructorSearchOut:
+    if default_city_ibge is None and student is not None:
+        default_city_ibge = student.city_ibge
+
     default_city = None
     if (
         filters.city_ibge is None
@@ -86,20 +139,8 @@ def search_instructors(
         default_city = db.get(City, default_city_ibge)
 
     conds = _conditions(filters)
-
-    total = db.scalar(
-        approved_only(
-            select(func.count())
-            .select_from(Instructor)
-            .join(Instructor.user)
-            .where(*conds)
-        )
-    )
-
-    instructors = db.scalars(
-        approved_only(
-            select(Instructor).join(Instructor.user).where(*conds)
-        )
+    base_query = (
+        approved_only(select(Instructor).join(Instructor.user).where(*conds))
         .options(
             contains_eager(Instructor.user),
             selectinload(Instructor.categories),
@@ -107,53 +148,76 @@ def search_instructors(
             selectinload(Instructor.terrains),
             selectinload(Instructor.vehicles),
         )
-        .order_by(User.display_name, Instructor.user_id)
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    ).all()
+    )
+    default_city_out = (
+        CityOut(
+            ibge_code=default_city.ibge_code,
+            name=default_city.name,
+            uf=default_city.uf,
+        )
+        if default_city
+        else None
+    )
 
-    ids = [i.user_id for i in instructors]
-    ratings = {}
-    if ids:
-        rows = db.execute(
-            select(Review.instructor_id, func.avg(Review.rating), func.count(Review.id))
-            .where(Review.instructor_id.in_(ids), Review.hidden.is_(False))
-            .group_by(Review.instructor_id)
-        ).all()
-        ratings = {r[0]: (float(r[1]), r[2]) for r in rows}
-
-    items = []
-    for i in instructors:
-        avg, count = ratings.get(i.user_id, (None, 0))
-        items.append(
-            InstructorCardOut(
-                id=i.user_id,
-                display_name=i.user.display_name,
-                photo_url=_photo_url(i.photo_key),
-                cities=[
-                    CityOut(ibge_code=c.ibge_code, name=c.name, uf=c.uf)
-                    for c in sorted(i.cities, key=lambda c: c.name)
-                ],
-                categories=sorted(c.category for c in i.categories),
-                terrains=sorted(t.code for t in i.terrains),
-                vehicle_types=sorted({v.type for v in i.vehicles}),
-                rating_average=round(avg, 1) if avg is not None else None,
-                rating_count=count,
+    if student is None:
+        total = db.scalar(
+            approved_only(
+                select(func.count())
+                .select_from(Instructor)
+                .join(Instructor.user)
+                .where(*conds)
             )
         )
 
+        instructors = db.scalars(
+            base_query
+            .order_by(User.display_name, Instructor.user_id)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        ).all()
+
+        ratings = _load_ratings(db, [i.user_id for i in instructors])
+        items = [
+            _build_card(i, *ratings.get(i.user_id, (None, 0)))
+            for i in instructors
+        ]
+
+        return InstructorSearchOut(
+            items=items,
+            total=total or 0,
+            page=page,
+            page_size=page_size,
+            default_city=default_city_out,
+        )
+
+    instructors = db.scalars(base_query).all()
+    ratings = _load_ratings(db, [i.user_id for i in instructors])
+
+    ranked = [
+        (i, evaluate_compatibility(student, i), *ratings.get(i.user_id, (None, 0)))
+        for i in instructors
+    ]
+    ranked.sort(
+        key=lambda row: compatibility_sort_key(row[0], row[1], row[2], row[3])
+    )
+
+    total = len(ranked)
+    has_perfect_match = any(compat.is_perfect_match for _, compat, _, _ in ranked)
+    start = (page - 1) * page_size
+    page_slice = ranked[start : start + page_size]
+
+    items = [
+        _build_card(i, avg, count, compatibility=compat)
+        for i, compat, avg, count in page_slice
+    ]
+
     return InstructorSearchOut(
         items=items,
-        total=total or 0,
+        total=total,
         page=page,
         page_size=page_size,
-        default_city=(
-            CityOut(
-                ibge_code=default_city.ibge_code,
-                name=default_city.name,
-                uf=default_city.uf,
-            )
-            if default_city
-            else None
-        ),
+        default_city=default_city_out,
+        personalized=True,
+        has_perfect_match=has_perfect_match,
+        guidance_message=compatibility_guidance(total, has_perfect_match),
     )
