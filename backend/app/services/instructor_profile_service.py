@@ -17,6 +17,7 @@ from app.schemas.instructor_profile import (
     TerrainOut,
 )
 from app.schemas.instructor_public import CityOut
+from app.services import storage
 
 
 class ProfileNotFoundError(Exception):
@@ -132,3 +133,38 @@ def save_profile(db: Session, user: User, data: InstructorProfileIn) -> Instruct
     _sync_accreditation(db, instructor, data.accreditation_number)
     db.commit()
     return _to_out(db, db_user, instructor)
+
+def attach_accreditation_file(
+    db: Session, instructor_id: UUID, data: bytes, mime: str
+) -> AccreditationSubmission:
+    instructor = db.get(Instructor, instructor_id)
+    latest = _latest_submission(db, instructor_id)
+    if instructor is None or latest is None:
+        raise ProfileNotFoundError
+
+    new_key = storage.upload_accreditation_file(instructor_id, data, mime)
+    old_key = None
+    try:
+        if latest.status == "pendente":
+            old_key = latest.file_key
+            latest.file_key = new_key
+            submission = latest
+        else:
+            # Documento novo após análise volta para revisão (mesma regra do número).
+            submission = AccreditationSubmission(
+                instructor_id=instructor_id,
+                accreditation_number=latest.accreditation_number,
+                file_key=new_key,
+                status="pendente",
+            )
+            db.add(submission)
+            instructor.verification_status = "pendente"
+        db.commit()
+    except Exception:
+        db.rollback()
+        storage.delete_file(new_key)  # não deixa objeto órfão no bucket
+        raise
+
+    if old_key and old_key != new_key:
+        storage.delete_file(old_key)
+    return submission

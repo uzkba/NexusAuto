@@ -150,7 +150,7 @@ class AccreditationSubmission(Base):
         Uuid, ForeignKey("instructors.user_id", ondelete="CASCADE")
     )
     accreditation_number: Mapped[str] = mapped_column(Text)
-    file_key: Mapped[str] = mapped_column(Text)
+    file_key: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, default="pendente")
     rejection_reason: Mapped[str | None] = mapped_column(Text)
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))

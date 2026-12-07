@@ -5,9 +5,9 @@ from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import ContactLog, Instructor, Review, User
+from app.models import ContactLog, Instructor, Review, ReviewReport, Student, User
 from app.schemas.review import MyReviewStatusOut, ReviewIn, ReviewOut
-from app.services.instructor_public_service import VISIBLE_STATUSES
+from app.services.instructor_visibility import approved_only
 
 
 class InstructorNotFoundError(Exception):
@@ -26,14 +26,27 @@ class ReviewNotFoundError(Exception):
     pass
 
 
+class ReviewReportNotFoundError(Exception):
+    pass
+
+
+class ReviewAlreadyReportedError(Exception):
+    pass
+
+
+class StudentProfileRequiredError(Exception):
+    pass
+
+
 def _ensure_visible_instructor(db: Session, instructor_id: UUID) -> None:
     found = db.scalar(
-        select(Instructor.user_id)
-        .join(Instructor.user)
-        .where(
-            Instructor.user_id == instructor_id,
-            Instructor.verification_status.in_(VISIBLE_STATUSES),
-            User.deleted_at.is_(None),
+        approved_only(
+            select(Instructor.user_id)
+            .join(Instructor.user)
+            .where(
+                Instructor.user_id == instructor_id,
+                User.deleted_at.is_(None),
+            )
         )
     )
     if found is None:
@@ -129,3 +142,27 @@ def update_review(
     db.commit()
     db.refresh(review)
     return ReviewOut.model_validate(review)
+
+
+def report_review(
+    db: Session,
+    reporter_id: UUID,
+    instructor_id: UUID,
+    review_id: int,
+    reason: str,
+) -> None:
+    _ensure_visible_instructor(db, instructor_id)
+    if db.get(Student, reporter_id) is None:
+        raise StudentProfileRequiredError
+    review = db.get(Review, review_id)
+    if review is None or review.instructor_id != instructor_id or review.hidden:
+        raise ReviewReportNotFoundError
+    report = ReviewReport(review_id=review_id, reporter_id=reporter_id, reason=reason)
+    db.add(report)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if "uq_review_reports_review_reporter" in str(exc.orig):
+            raise ReviewAlreadyReportedError from None
+        raise
