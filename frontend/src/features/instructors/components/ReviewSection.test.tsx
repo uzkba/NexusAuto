@@ -6,12 +6,14 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
     InstrutorPerfil,
     MyReviewStatus,
+    ReviewItem,
     ReviewOut,
 } from "../types";
 import InstructorProfilePage from "../pages/InstructorProfilePage";
@@ -599,5 +601,194 @@ describe("BL05.1 · ReviewSection", () => {
             (screen.getByLabelText(/Comentário/) as HTMLTextAreaElement).value,
         ).toBe("");
         expect(screen.getByText("Selecione uma nota")).toBeTruthy();
+    });
+});
+
+describe("BL05.2 · listagem pública e denúncia de avaliações", () => {
+    const publicReviews: ReviewItem[] = [
+        {
+            id: 10,
+            author_name: "Maria Oliveira",
+            rating: 5,
+            comment: "Muito paciente na baliza e rodovia.",
+            created_at: "2026-11-20T15:00:00Z",
+        },
+        {
+            id: 11,
+            author_name: "João Silva",
+            rating: 2,
+            comment: "Comentário suspeito para moderar.",
+            created_at: "2026-11-22T15:00:00Z",
+        },
+    ];
+
+    it("lista comentários públicos com autor, nota, texto, data e envia denúncia com confirmação", async () => {
+        const fetchMock = vi
+            .fn()
+            .mockImplementation(async (url: string, init?: RequestInit) => {
+                if (url.endsWith(`/instrutores/${INSTRUCTOR_ID}/avaliacoes/minha`)) {
+                    return makeResponse(401, { detail: "Autenticação necessária." });
+                }
+                if (
+                    url.endsWith(
+                        `/instrutores/${INSTRUCTOR_ID}/avaliacoes/11/denuncias`,
+                    ) &&
+                    init?.method === "POST"
+                ) {
+                    return makeResponse(201, { id: 1 });
+                }
+                return makeResponse(404);
+            });
+        vi.stubGlobal("fetch", fetchMock);
+
+        const client = createTestClient();
+        render(
+            <QueryClientProvider client={client}>
+                <ReviewSection
+                    instructorId={INSTRUCTOR_ID}
+                    reviews={publicReviews}
+                />
+            </QueryClientProvider>,
+        );
+
+        expect(await screen.findByText("Maria Oliveira")).toBeTruthy();
+        expect(screen.getByText("5 - Excelente")).toBeTruthy();
+        expect(
+            screen.getByText("Muito paciente na baliza e rodovia."),
+        ).toBeTruthy();
+        expect(screen.getByText(/20\/11\/2026/)).toBeTruthy();
+        expect(screen.getByText("João Silva")).toBeTruthy();
+
+        const items = screen.getAllByRole("listitem");
+        const secondCard = items[1];
+        fireEvent.click(
+            within(secondCard).getByRole("button", {
+                name: "Denunciar avaliação",
+            }),
+        );
+
+        fireEvent.change(
+            within(secondCard).getByLabelText("Conte o motivo da denúncia"),
+            { target: { value: "Linguagem ofensiva e falsa." } },
+        );
+        fireEvent.click(
+            within(secondCard).getByRole("button", { name: "Enviar denúncia" }),
+        );
+
+        const status = await within(secondCard).findByRole("status");
+        expect(status.textContent).toBe("Denúncia enviada para moderação.");
+        expect(
+            within(secondCard).queryByRole("button", {
+                name: "Denunciar avaliação",
+            }),
+        ).toBeNull();
+        expect(
+            within(items[0]).getByRole("button", {
+                name: "Denunciar avaliação",
+            }),
+        ).toBeTruthy();
+
+        const reportCall = fetchMock.mock.calls.find(([url]) =>
+            String(url).endsWith(
+                `/instrutores/${INSTRUCTOR_ID}/avaliacoes/11/denuncias`,
+            ),
+        );
+        expect(reportCall).toBeTruthy();
+        expect(JSON.parse(reportCall![1].body as string)).toEqual({
+            reason: "Linguagem ofensiva e falsa.",
+        });
+    });
+
+    it("em falha na denúncia + cancelar, mantém botão visível, não mostra confirmação verde nem vaza rascunho para outro card", async () => {
+        const fetchMock = vi
+            .fn()
+            .mockImplementation(async (url: string, init?: RequestInit) => {
+                if (url.endsWith(`/instrutores/${INSTRUCTOR_ID}/avaliacoes/minha`)) {
+                    return makeResponse(401, { detail: "Autenticação necessária." });
+                }
+                if (
+                    url.endsWith(
+                        `/instrutores/${INSTRUCTOR_ID}/avaliacoes/10/denuncias`,
+                    ) &&
+                    init?.method === "POST"
+                ) {
+                    return makeResponse(409, {
+                        detail: "Você já denunciou esta avaliação.",
+                    });
+                }
+                return makeResponse(404);
+            });
+        vi.stubGlobal("fetch", fetchMock);
+
+        const client = createTestClient();
+        render(
+            <QueryClientProvider client={client}>
+                <ReviewSection
+                    instructorId={INSTRUCTOR_ID}
+                    reviews={publicReviews}
+                />
+            </QueryClientProvider>,
+        );
+
+        await screen.findByText("Maria Oliveira");
+        const items = screen.getAllByRole("listitem");
+        const firstCard = items[0];
+        const secondCard = items[1];
+
+        fireEvent.click(
+            within(firstCard).getByRole("button", {
+                name: "Denunciar avaliação",
+            }),
+        );
+        fireEvent.change(
+            within(firstCard).getByLabelText("Conte o motivo da denúncia"),
+            { target: { value: "Motivo do primeiro card" } },
+        );
+        fireEvent.click(
+            within(firstCard).getByRole("button", { name: "Enviar denúncia" }),
+        );
+
+        const alert = await within(firstCard).findByRole("alert");
+        expect(alert.textContent).toBe("Você já denunciou esta avaliação.");
+
+        // Cancelar limpa erro e rascunho e mantém o botão "Denunciar avaliação"
+        fireEvent.click(
+            within(firstCard).getByRole("button", { name: "Cancelar" }),
+        );
+
+        expect(within(firstCard).queryByRole("status")).toBeNull();
+        expect(within(firstCard).queryByRole("alert")).toBeNull();
+        expect(
+            within(firstCard).getByRole("button", {
+                name: "Denunciar avaliação",
+            }),
+        ).toBeTruthy();
+
+        // Abrir denúncia no segundo card não vaza texto nem erro do primeiro
+        fireEvent.click(
+            within(secondCard).getByRole("button", {
+                name: "Denunciar avaliação",
+            }),
+        );
+        const secondTextarea = within(secondCard).getByLabelText(
+            "Conte o motivo da denúncia",
+        ) as HTMLTextAreaElement;
+        expect(secondTextarea.value).toBe("");
+        expect(within(secondCard).queryByRole("alert")).toBeNull();
+
+        // Também limpa rascunho ao trocar diretamente de um card aberto para outro
+        fireEvent.change(secondTextarea, {
+            target: { value: "Rascunho do segundo card" },
+        });
+        fireEvent.click(
+            within(firstCard).getByRole("button", {
+                name: "Denunciar avaliação",
+            }),
+        );
+        const firstTextareaAgain = within(firstCard).getByLabelText(
+            "Conte o motivo da denúncia",
+        ) as HTMLTextAreaElement;
+        expect(firstTextareaAgain.value).toBe("");
+        expect(within(firstCard).queryByRole("alert")).toBeNull();
     });
 });

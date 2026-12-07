@@ -5,7 +5,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import ContactLog, Instructor, Review, ReviewReport, User
+from app.models import ContactLog, Instructor, Review, ReviewReport, Student, User
 from app.schemas.review import MyReviewStatusOut, ReviewIn, ReviewOut
 from app.services.instructor_visibility import approved_only
 
@@ -31,6 +31,10 @@ class ReviewReportNotFoundError(Exception):
 
 
 class ReviewAlreadyReportedError(Exception):
+    pass
+
+
+class StudentProfileRequiredError(Exception):
     pass
 
 
@@ -140,9 +144,18 @@ def update_review(
     return ReviewOut.model_validate(review)
 
 
-def report_review(db: Session, reporter_id: UUID, review_id: int, reason: str) -> None:
+def report_review(
+    db: Session,
+    reporter_id: UUID,
+    instructor_id: UUID,
+    review_id: int,
+    reason: str,
+) -> None:
+    _ensure_visible_instructor(db, instructor_id)
+    if db.get(Student, reporter_id) is None:
+        raise StudentProfileRequiredError
     review = db.get(Review, review_id)
-    if review is None or review.hidden:
+    if review is None or review.instructor_id != instructor_id or review.hidden:
         raise ReviewReportNotFoundError
     report = ReviewReport(review_id=review_id, reporter_id=reporter_id, reason=reason)
     db.add(report)

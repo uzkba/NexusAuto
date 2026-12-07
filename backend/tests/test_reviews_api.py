@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.models import ContactLog, Instructor, ReviewReport, Student, User
+from app.models import ContactLog, Instructor, Review, ReviewReport, Student, User
 from app.seed import CARLOS_ID, MARCOS_ID, PATOS, PAULO_ID, _extra_id, seed_all
 from app.services import review_service
 
@@ -443,3 +443,72 @@ def test_student_can_report_another_students_review(client, db, login_as, studen
 
     duplicate = client.post(url, json={"reason": "Denúncia repetida"})
     assert duplicate.status_code == 409
+
+
+def test_report_review_of_unapproved_or_deleted_instructor_returns_404(
+    client, db, login_as, student
+):
+    author = _create_student_with_profile(db)
+    pending_review = Review(
+        student_id=author.id,
+        instructor_id=MARCOS_ID,
+        rating=2,
+        comment="Avaliação de instrutor pendente",
+    )
+    db.add(pending_review)
+    db.commit()
+
+    login_as(student)
+    r_pending = client.post(
+        f"{_url_base(MARCOS_ID)}/{pending_review.id}/denuncias",
+        json={"reason": "Conteúdo impróprio"},
+    )
+    assert r_pending.status_code == 404
+    assert r_pending.json() == {"detail": "Instrutor não encontrado."}
+
+    # Instrutor aprovado soft-deleted também retorna 404
+    carlos_review = db.query(Review).filter(Review.instructor_id == CARLOS_ID).first()
+    assert carlos_review is not None
+    carlos_user = db.get(User, CARLOS_ID)
+    carlos_user.deleted_at = datetime.now(UTC)
+    db.commit()
+
+    r_deleted = client.post(
+        f"{_url_base(CARLOS_ID)}/{carlos_review.id}/denuncias",
+        json={"reason": "Conteúdo impróprio"},
+    )
+    assert r_deleted.status_code == 404
+    assert r_deleted.json() == {"detail": "Instrutor não encontrado."}
+
+
+def test_student_without_profile_cannot_report_review_returns_403(
+    client, db, login_as, aluno
+):
+    carlos_review = db.query(Review).filter(Review.instructor_id == CARLOS_ID).first()
+    assert carlos_review is not None
+
+    login_as(aluno)
+    r = client.post(
+        f"{_url_base(CARLOS_ID)}/{carlos_review.id}/denuncias",
+        json={"reason": "Comentário inadequado"},
+    )
+    assert r.status_code == 403
+    assert r.json() == {
+        "detail": "Complete seu perfil de aluno para denunciar uma avaliação."
+    }
+    assert db.query(ReviewReport).count() == 0
+
+
+def test_report_hidden_review_returns_404(client, db, login_as, student):
+    carlos_review = db.query(Review).filter(Review.instructor_id == CARLOS_ID).first()
+    assert carlos_review is not None
+    carlos_review.hidden = True
+    db.commit()
+
+    login_as(student)
+    r = client.post(
+        f"{_url_base(CARLOS_ID)}/{carlos_review.id}/denuncias",
+        json={"reason": "Conteúdo oculto"},
+    )
+    assert r.status_code == 404
+    assert r.json() == {"detail": "Avaliação não encontrada."}

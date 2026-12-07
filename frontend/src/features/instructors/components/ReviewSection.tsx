@@ -31,11 +31,24 @@ function ReviewSectionContent({
     const [feedback, setFeedback] = useState<string | null>(null);
     const [reportingId, setReportingId] = useState<number | null>(null);
     const [reportReason, setReportReason] = useState("");
-    const [reportFeedback, setReportFeedback] = useState<Record<number, string>>({});
+    const [reportedFeedback, setReportedFeedback] = useState<Record<number, string>>({});
+    const [reportError, setReportError] = useState<string | null>(null);
     const reportMutation = useMutation({
         mutationFn: ({ id, reason }: { id: number; reason: string }) =>
             denunciarAvaliacao(instructorId, id, reason),
     });
+
+    function openReportForm(id: number) {
+        setReportingId(id);
+        setReportReason("");
+        setReportError(null);
+    }
+
+    function closeReportForm() {
+        setReportingId(null);
+        setReportReason("");
+        setReportError(null);
+    }
 
     function renderReviews() {
         if (reviews.length === 0) {
@@ -54,27 +67,27 @@ function ReviewSectionContent({
                         {reportingId === item.id ? (
                             <form className="mt-4 space-y-3" onSubmit={async (event) => {
                                 event.preventDefault();
+                                setReportError(null);
                                 try {
                                     await reportMutation.mutateAsync({ id: item.id, reason: reportReason });
-                                    setReportFeedback((old) => ({ ...old, [item.id]: "Denúncia enviada para moderação." }));
-                                    setReportingId(null);
-                                    setReportReason("");
+                                    setReportedFeedback((old) => ({ ...old, [item.id]: "Denúncia enviada para moderação." }));
+                                    closeReportForm();
                                 } catch (error) {
-                                    setReportFeedback((old) => ({ ...old, [item.id]: error instanceof Error ? error.message : "Não foi possível enviar a denúncia." }));
+                                    setReportError(error instanceof Error ? error.message : "Não foi possível enviar a denúncia.");
                                 }
                             }}>
-                                {reportFeedback[item.id] && <p role="alert" className="text-sm font-medium text-red-700">{reportFeedback[item.id]}</p>}
+                                {reportError && <p role="alert" className="text-sm font-medium text-red-700">{reportError}</p>}
                                 <label className="block text-sm font-medium text-ink" htmlFor={`report-reason-${item.id}`}>Conte o motivo da denúncia</label>
                                 <textarea id={`report-reason-${item.id}`} required maxLength={500} value={reportReason} onChange={(event) => setReportReason(event.target.value)} className="w-full rounded-xl border border-line bg-white p-3 text-sm text-ink" rows={3} />
                                 <div className="flex gap-2">
                                     <button type="submit" disabled={reportMutation.isPending} className="rounded-xl bg-ink px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Enviar denúncia</button>
-                                    <button type="button" onClick={() => setReportingId(null)} className="rounded-xl bg-chip px-4 py-2 text-sm font-semibold text-ink">Cancelar</button>
+                                    <button type="button" onClick={closeReportForm} className="rounded-xl bg-chip px-4 py-2 text-sm font-semibold text-ink">Cancelar</button>
                                 </div>
                             </form>
-                        ) : reportFeedback[item.id] ? (
-                            <p role="status" className="mt-3 text-sm font-medium text-ok">{reportFeedback[item.id]}</p>
+                        ) : reportedFeedback[item.id] ? (
+                            <p role="status" className="mt-3 text-sm font-medium text-ok">{reportedFeedback[item.id]}</p>
                         ) : (
-                            <button type="button" onClick={() => { setReportingId(item.id); setReportFeedback((old) => ({ ...old, [item.id]: "" })); }} className="mt-4 text-sm font-semibold text-muted underline underline-offset-2">Denunciar avaliação</button>
+                            <button type="button" onClick={() => openReportForm(item.id)} className="mt-4 text-sm font-semibold text-muted underline underline-offset-2">Denunciar avaliação</button>
                         )}
                     </li>
                 ))}

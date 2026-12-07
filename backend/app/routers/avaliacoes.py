@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.dependencies import get_current_student_user
-from app.models import Review, User
+from app.models import User
 from app.schemas.review import MyReviewStatusOut, ReviewIn, ReviewOut, ReviewReportIn
 from app.services import review_service as service
 
@@ -22,6 +22,7 @@ _MSG_ALREADY_REVIEWED = (
     "Você já avaliou este instrutor. Use a opção de editar avaliação."
 )
 _MSG_REVIEW_NOT_FOUND = "Avaliação não encontrada."
+_MSG_STUDENT_PROFILE_REQUIRED = "Complete seu perfil de aluno para denunciar uma avaliação."
 
 
 @router.get("/minha", response_model=MyReviewStatusOut)
@@ -78,11 +79,12 @@ def denunciar_avaliacao(
     user: User = Depends(get_current_student_user),
     db: Session = Depends(get_db),
 ):
-    review = db.get(Review, review_id)
-    if review is None or review.instructor_id != instructor_id or review.hidden:
-        raise HTTPException(status_code=404, detail=_MSG_REVIEW_NOT_FOUND)
     try:
-        service.report_review(db, user.id, review_id, payload.reason)
+        service.report_review(db, user.id, instructor_id, review_id, payload.reason)
+    except service.InstructorNotFoundError:
+        raise HTTPException(status_code=404, detail=_MSG_INSTRUCTOR_NOT_FOUND) from None
+    except service.StudentProfileRequiredError:
+        raise HTTPException(status_code=403, detail=_MSG_STUDENT_PROFILE_REQUIRED) from None
     except service.ReviewReportNotFoundError:
         raise HTTPException(status_code=404, detail=_MSG_REVIEW_NOT_FOUND) from None
     except service.ReviewAlreadyReportedError:
