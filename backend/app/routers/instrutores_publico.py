@@ -13,8 +13,8 @@ from app.schemas.instructor_search import InstructorSearchOut
 from app.services import instructor_public_service as service
 from app.services.instructor_search_service import (
     SearchFilters,
+    get_student_profile,
     search_instructors,
-    student_default_city,
 )
 
 router = APIRouter(prefix="/instrutores", tags=["instrutores"])
@@ -47,12 +47,14 @@ def buscar_instrutores(
         weekdays=tuple(weekday or ()),
         periods=tuple(period or ()),
     )
+    student = get_student_profile(db, viewer)
     return search_instructors(
         db,
         filters,
         page,
         page_size,
-        default_city_ibge=student_default_city(db, viewer),
+        default_city_ibge=student.city_ibge if student else None,
+        student=student,
     )
 
 
