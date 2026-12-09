@@ -67,7 +67,7 @@ export function StudentProfileForm() {
         mutationFn: saveStudentProfile,
         onSuccess: (saved) => {
             queryClient.setQueryData(PROFILE_KEY, saved);
-            queryClient.invalidateQueries({ queryKey: ["instructor-search"] }); // novo
+            queryClient.invalidateQueries({ queryKey: ["instructor-search"] });
             reset({
                 city: saved.city,
                 vehicle_interest: saved.vehicle_interest,
