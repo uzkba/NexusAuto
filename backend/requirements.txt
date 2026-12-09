@@ -11,3 +11,4 @@ slowapi
 pillow
 python-multipart
 boto3
+email-validator>=2

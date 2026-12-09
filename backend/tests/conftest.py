@@ -20,14 +20,12 @@ PATOS = 2510808
 def _test_url() -> str:
     if url := os.getenv("TEST_DATABASE_URL"):
         return url
-    # ajuste o nome do atributo se o seu Settings usar outro
     return settings.database_url.rsplit("/", 1)[0] + "/nexus_auto_test"
 
 
 @pytest.fixture(scope="session")
 def engine():
     url = _test_url()
-    # trava: o drop_all abaixo apagaria o banco de dev se a URL estivesse errada
     if not make_url(url).database.endswith("_test"):
         pytest.exit("A URL de testes precisa apontar para um banco terminado em '_test'.")
 
