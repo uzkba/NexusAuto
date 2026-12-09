@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -22,7 +22,7 @@ def register_user(db: Session, data: RegisterRequest) -> User:
         display_name=data.name,
         role=data.role,
         password_hash=hash_password(data.password),
-        terms_accepted_at=datetime.now(timezone.utc),
+        terms_accepted_at=datetime.now(UTC),
         terms_version=TERMS_VERSION,
     )
     db.add(user)

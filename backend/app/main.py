@@ -4,13 +4,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.routers import (
+    auth,
     avaliacoes,
     catalogo,
     health,
     instrutores_me,
     instrutores_publico,
     students,
-    auth,
 )
 
 app = FastAPI(title="NEXUS AUTO API")
