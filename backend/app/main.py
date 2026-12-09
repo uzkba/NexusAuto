@@ -10,6 +10,7 @@ from app.routers import (
     instrutores_me,
     instrutores_publico,
     students,
+    auth,
 )
 
 app = FastAPI(title="NEXUS AUTO API")
@@ -30,3 +31,4 @@ app.include_router(instrutores_publico.router)
 app.include_router(instrutores_me.router)
 app.include_router(avaliacoes.router)
 app.include_router(students.router)
+app.include_router(auth.router)
