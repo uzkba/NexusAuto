@@ -1,12 +1,13 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.dependencies import get_current_student_user
 from app.models import User
 from app.schemas.review import MyReviewStatusOut, ReviewIn, ReviewOut, ReviewReportIn
+from app.services import notification_service
 from app.services import review_service as service
 
 router = APIRouter(
@@ -41,17 +42,27 @@ def obter_minha_avaliacao(
 def criar_avaliacao(
     instructor_id: UUID,
     payload: ReviewIn,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_student_user),
     db: Session = Depends(get_db),
+    notification_session_factory=Depends(
+        notification_service.get_notification_session_factory
+    ),
 ):
     try:
-        return service.create_review(db, user.id, instructor_id, payload)
+        review = service.create_review(db, user.id, instructor_id, payload)
     except service.InstructorNotFoundError:
         raise HTTPException(status_code=404, detail=_MSG_INSTRUCTOR_NOT_FOUND) from None
     except service.ContactRequiredError:
         raise HTTPException(status_code=403, detail=_MSG_CONTACT_REQUIRED) from None
     except service.ReviewAlreadyExistsError:
         raise HTTPException(status_code=409, detail=_MSG_ALREADY_REVIEWED) from None
+    notification_service.schedule_new_review(
+        background_tasks,
+        review.id,
+        session_factory=notification_session_factory,
+    )
+    return review
 
 
 @router.put("/minha", response_model=ReviewOut)

@@ -10,6 +10,7 @@ from app.routers import (
     health,
     instrutores_me,
     instrutores_publico,
+    notifications,
     students,
 )
 
@@ -30,5 +31,6 @@ app.include_router(catalogo.router)
 app.include_router(instrutores_publico.router)
 app.include_router(instrutores_me.router)
 app.include_router(avaliacoes.router)
+app.include_router(notifications.router)
 app.include_router(students.router)
 app.include_router(auth.router)
