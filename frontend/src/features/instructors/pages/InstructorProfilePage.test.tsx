@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SessionProvider } from "../../auth/SessionProvider";
 import type { InstrutorPerfil } from "../types";
 import InstructorProfilePage from "./InstructorProfilePage";
 
@@ -46,16 +47,18 @@ function renderPage() {
         defaultOptions: { queries: { retry: false } },
     });
     render(
-        <QueryClientProvider client={client}>
-            <MemoryRouter initialEntries={["/instrutores/abc"]}>
-                <Routes>
-                    <Route
-                        path="/instrutores/:id"
-                        element={<InstructorProfilePage />}
-                    />
-                </Routes>
-            </MemoryRouter>
-        </QueryClientProvider>,
+        <SessionProvider>
+            <QueryClientProvider client={client}>
+                <MemoryRouter initialEntries={["/instrutores/abc"]}>
+                    <Routes>
+                        <Route
+                            path="/instrutores/:id"
+                            element={<InstructorProfilePage />}
+                        />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        </SessionProvider>,
     );
 }
 
@@ -65,7 +68,7 @@ afterEach(() => {
 });
 
 describe("BL01 · perfil público do instrutor", () => {
-    it("exibe dados, selo de credenciamento verificado, média e telefone", async () => {
+    it("exibe dados, selo de credenciamento verificado, média e acesso ao contato", async () => {
         mockFetch(200, perfil);
         renderPage();
         expect(await screen.findByText("Carlos Mendes")).toBeTruthy();
@@ -77,7 +80,8 @@ describe("BL01 · perfil público do instrutor", () => {
         expect(screen.getByText("4,9")).toBeTruthy();
         expect(screen.getByText("Categoria B")).toBeTruthy();
         expect(screen.getByText("Disponibilidade informada")).toBeTruthy();
-        expect(screen.getByText("(83) 99999-0001")).toBeTruthy();
+        expect(screen.getByText("Entre para ver o contato")).toBeTruthy();
+        expect(screen.queryByText("(83) 99999-0001")).toBeNull();
     });
 
     it("pede login quando o telefone vem nulo", async () => {
