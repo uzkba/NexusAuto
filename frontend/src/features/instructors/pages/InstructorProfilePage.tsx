@@ -117,7 +117,7 @@ export default function InstructorProfilePage() {
                     <div className="rise">
                         <AccreditationBadge accreditation={p.accreditation} />
                     </div>
-                    <ContactCta phone={p.phone} />
+                    <ContactCta instructorId={p.id} phone={p.phone} />
                 </div>
             </div>
         </div>

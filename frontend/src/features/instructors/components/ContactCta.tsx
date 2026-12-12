@@ -1,3 +1,4 @@
+import { apiFetch } from "../../../lib/api";
 import { formatPhone } from "../format";
 
 const PhoneIcon = () => (
@@ -37,13 +38,26 @@ const LockIcon = () => (
  * TODO(09.1): trocar/complementar com o botão "Chamar no WhatsApp" (só aluno logado e telefone válido).
  * TODO(07.3): linkar "Entre" para o login quando existir.
  */
-export function ContactCta({ phone }: { phone: string | null }) {
+export function ContactCta({
+    instructorId,
+    phone,
+}: {
+    instructorId: string;
+    phone: string | null;
+}) {
+    function registerContact() {
+        void apiFetch(`/instrutores/${instructorId}/contato`, {
+            method: "POST",
+        }).catch(() => {});
+    }
+
     return (
         <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:bg-linear-to-t max-md:from-cream max-md:from-75% max-md:to-transparent max-md:px-5 max-md:pb-[max(1rem,env(safe-area-inset-bottom))] max-md:pt-8 md:mt-4">
             <div className="mx-auto max-w-xl md:max-w-none">
                 {phone ? (
                     <a
                         href={`tel:+55${phone.replace(/\D/g, "")}`}
+                        onClick={registerContact}
                         className="flex w-full items-center justify-center gap-2.5 rounded-[20px] bg-dark px-6 py-4.5 text-base text-white shadow-lg shadow-ink/20 transition hover:bg-ink active:scale-[0.98] md:bg-accent md:text-ink md:shadow-none md:hover:brightness-95"
                     >
                         <PhoneIcon />
