@@ -18,5 +18,7 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     email_from: str = ""
 
+    review_reminder_days: int = 1
+
 
 settings = Settings()

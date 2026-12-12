@@ -9,11 +9,12 @@ from app.models.instructor import (
     instructor_cities,
     instructor_terrains,
 )
+from app.models.notification import Notification
 from app.models.review import Review, ReviewReport
 from app.models.user import Student, User
 
 __all__ = [
     "AccreditationSubmission", "City", "ContactLog", "Instructor", "InstructorAvailability",
-    "InstructorCategory", "Review", "ReviewReport", "Student", "TerrainType", "User", "Vehicle",
+    "InstructorCategory", "Notification", "Review", "ReviewReport", "Student", "TerrainType", "User", "Vehicle",
     "instructor_cities", "instructor_terrains",
 ]
