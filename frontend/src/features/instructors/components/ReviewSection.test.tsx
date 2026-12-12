@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SessionProvider } from "../../auth/SessionProvider";
 import type {
     InstrutorPerfil,
     MyReviewStatus,
@@ -465,16 +466,18 @@ describe("BL05.1 · ReviewSection", () => {
 
         const client = createTestClient();
         render(
-            <QueryClientProvider client={client}>
-                <MemoryRouter initialEntries={[`/instrutores/${INSTRUCTOR_ID}`]}>
-                    <Routes>
-                        <Route
-                            path="/instrutores/:id"
-                            element={<InstructorProfilePage />}
-                        />
-                    </Routes>
-                </MemoryRouter>
-            </QueryClientProvider>,
+            <SessionProvider>
+                <QueryClientProvider client={client}>
+                    <MemoryRouter initialEntries={[`/instrutores/${INSTRUCTOR_ID}`]}>
+                        <Routes>
+                            <Route
+                                path="/instrutores/:id"
+                                element={<InstructorProfilePage />}
+                            />
+                        </Routes>
+                    </MemoryRouter>
+                </QueryClientProvider>
+            </SessionProvider>,
         );
 
         expect(await screen.findByText("Avaliar instrutor")).toBeTruthy();
