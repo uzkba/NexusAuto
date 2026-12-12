@@ -116,4 +116,60 @@ describe("BL01 · perfil público do instrutor", () => {
             await screen.findByText("Instrutor não encontrado"),
         ).toBeTruthy();
     });
+
+    it("exibe diretamente os veículos cadastrados sem abas ocultas com todos os detalhes", async () => {
+        mockFetch(200, {
+            ...perfil,
+            vehicles: [
+                {
+                    id: 1,
+                    type: "carro",
+                    brand_model: "VW Polo 1.0",
+                    year: 2023,
+                    transmission: "manual",
+                    dual_control: true,
+                    category: "B",
+                },
+                {
+                    id: 2,
+                    type: "moto",
+                    brand_model: "Honda CG 160",
+                    year: 2022,
+                    transmission: "automatico",
+                    dual_control: false,
+                    category: "A",
+                },
+            ],
+        });
+        renderPage();
+
+        expect(
+            await screen.findByRole("heading", { name: "Veículos" }),
+        ).toBeTruthy();
+        expect(screen.queryByRole("tablist")).toBeNull();
+
+        expect(screen.getByText("Carro")).toBeTruthy();
+        expect(screen.getByText("VW Polo 1.0")).toBeTruthy();
+        expect(
+            screen.getByText("2023 · Manual · Duplo comando: Sim"),
+        ).toBeTruthy();
+
+        expect(screen.getByText("Moto")).toBeTruthy();
+        expect(screen.getByText("Honda CG 160")).toBeTruthy();
+        expect(
+            screen.getByText("2022 · Automático · Duplo comando: Não"),
+        ).toBeTruthy();
+
+        expect(screen.getByLabelText("Categoria B")).toBeTruthy();
+        expect(screen.getByLabelText("Categoria A")).toBeTruthy();
+    });
+
+    it("mostra estado vazio quando o instrutor não informou veículos", async () => {
+        mockFetch(200, { ...perfil, vehicles: [] });
+        renderPage();
+
+        expect(
+            await screen.findByText("Nenhum veículo informado."),
+        ).toBeTruthy();
+    });
 });

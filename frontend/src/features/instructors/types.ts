@@ -11,13 +11,44 @@ export interface Availability {
     periods: Period[];
 }
 
+export type VehicleType = "carro" | "moto";
+
+export type VehicleTransmission = "manual" | "automatico";
+
 export interface Vehicle {
+    id?: number;
     type: string;
     brand_model: string;
     year: number;
-    transmission: "manual" | "automatico";
+    transmission: VehicleTransmission;
     dual_control: boolean;
     category: "A" | "B";
+}
+
+export type InstructorVehicle = Vehicle & {
+    id: number;
+    type: VehicleType;
+};
+
+export interface VehiclePayload {
+    type: VehicleType;
+    brand_model: string;
+    year: number;
+    transmission: VehicleTransmission;
+    dual_control: boolean;
+}
+
+export interface CategoryVehicleAlert {
+    code: "missing_vehicle_for_category";
+    category: "A" | "B";
+    missing_vehicle_type: VehicleType;
+    message: string;
+}
+
+export interface InstructorVehiclesResponse {
+    items: InstructorVehicle[];
+    declared_categories?: ("A" | "B")[];
+    category_vehicle_alerts?: CategoryVehicleAlert[];
 }
 
 export interface ReviewItem {

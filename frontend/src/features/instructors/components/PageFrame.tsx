@@ -1,10 +1,13 @@
-import type { ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useContext, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { SessionContext } from "../../auth/session";
 
 // TODO: mover para src/components/ quando o grupo combinar o layout global.
 
 function SiteHeader({ title, back }: { title: string; back: boolean }) {
     const navigate = useNavigate();
+    const session = useContext(SessionContext);
+    const isInstructor = session?.user?.role === "instrutor";
 
     function goBack() {
         const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
@@ -14,7 +17,7 @@ function SiteHeader({ title, back }: { title: string; back: boolean }) {
 
     return (
         <header className="border-b border-white/10">
-            <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 md:px-8">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 md:px-8">
                 <div className="flex items-center gap-3">
                     {back && (
                         <button
@@ -41,9 +44,19 @@ function SiteHeader({ title, back }: { title: string; back: boolean }) {
                         NEXUS <span className="text-accent">AUTO</span>
                     </span>
                 </div>
-                <span className="hidden text-sm font-medium text-white/50 md:block">
-                    {title}
-                </span>
+                <div className="flex items-center gap-4">
+                    {isInstructor && (
+                        <Link
+                            to="/instrutor/veiculos"
+                            className="inline-flex min-h-9 items-center rounded-full border border-white/15 bg-white/10 px-3.5 text-xs font-bold text-white transition hover:bg-white/20"
+                        >
+                            Meus veículos
+                        </Link>
+                    )}
+                    <span className="hidden text-sm font-medium text-white/50 md:block">
+                        {title}
+                    </span>
+                </div>
             </div>
         </header>
     );

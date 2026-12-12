@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
     AccreditationSubmission,
@@ -10,17 +10,27 @@ from app.models import (
     InstructorCategory,
     TerrainType,
     User,
+    Vehicle,
 )
 from app.schemas.instructor_profile import (
+    VEHICLE_TYPE_TO_CATEGORY,
     InstructorProfileIn,
     InstructorProfileOut,
+    InstructorVehiclesOut,
     TerrainOut,
+    VehicleIn,
+    VehicleOut,
 )
 from app.schemas.instructor_public import CityOut
 from app.services import storage
+from app.services.instructor_vehicle_validation import compute_category_vehicle_alerts
 
 
 class ProfileNotFoundError(Exception):
+    pass
+
+
+class VehicleNotFoundError(Exception):
     pass
 
 
@@ -77,11 +87,12 @@ def _sync_accreditation(db: Session, instructor: Instructor, number: str) -> Non
 
 def _to_out(db: Session, user: User, instructor: Instructor) -> InstructorProfileOut:
     latest = _latest_submission(db, instructor.user_id)
+    categories = sorted(c.category.strip() for c in instructor.categories)
     return InstructorProfileOut(
         display_name=user.display_name,
         accreditation_number=latest.accreditation_number if latest else None,
         verification_status=instructor.verification_status,
-        categories=sorted(c.category for c in instructor.categories),
+        categories=categories,
         cities=[
             CityOut(ibge_code=c.ibge_code, name=c.name, uf=c.uf)
             for c in sorted(instructor.cities, key=lambda c: c.name)
@@ -93,12 +104,24 @@ def _to_out(db: Session, user: User, instructor: Instructor) -> InstructorProfil
         phone=instructor.phone,
         bio=instructor.experience,
         training_structure=instructor.training_structure,
+        category_vehicle_alerts=compute_category_vehicle_alerts(
+            categories, instructor.vehicles
+        ),
     )
 
 
 def get_profile(db: Session, user: User) -> InstructorProfileOut:
     db_user = db.get(User, user.id)
-    instructor = db.get(Instructor, user.id)
+    instructor = db.scalars(
+        select(Instructor)
+        .options(
+            selectinload(Instructor.categories),
+            selectinload(Instructor.cities),
+            selectinload(Instructor.terrains),
+            selectinload(Instructor.vehicles),
+        )
+        .where(Instructor.user_id == user.id)
+    ).one_or_none()
     if instructor is None:
         raise ProfileNotFoundError
     return _to_out(db, db_user, instructor)
@@ -168,3 +191,96 @@ def attach_accreditation_file(
     if old_key and old_key != new_key:
         storage.delete_file(old_key)
     return submission
+
+
+def _vehicle_to_out(vehicle: Vehicle) -> VehicleOut:
+    return VehicleOut(
+        id=vehicle.id,
+        type=vehicle.type,
+        brand_model=vehicle.brand_model,
+        year=vehicle.year,
+        transmission=vehicle.transmission,
+        dual_control=vehicle.dual_control,
+        category=vehicle.category.strip(),
+    )
+
+
+def _get_owned_vehicle(db: Session, user_id: UUID, vehicle_id: int) -> Vehicle:
+    vehicle = db.scalars(
+        select(Vehicle).where(
+            Vehicle.id == vehicle_id,
+            Vehicle.instructor_id == user_id,
+        )
+    ).one_or_none()
+    if vehicle is None:
+        raise VehicleNotFoundError
+    return vehicle
+
+
+def list_vehicles(db: Session, user: User) -> InstructorVehiclesOut:
+    instructor = db.scalars(
+        select(Instructor)
+        .options(
+            selectinload(Instructor.categories),
+            selectinload(Instructor.vehicles),
+        )
+        .where(Instructor.user_id == user.id)
+    ).one_or_none()
+    if instructor is None:
+        return InstructorVehiclesOut(
+            items=[],
+            declared_categories=[],
+            category_vehicle_alerts=[],
+        )
+    vehicles = sorted(instructor.vehicles, key=lambda v: v.id)
+    declared_categories = sorted(c.category.strip() for c in instructor.categories)
+    return InstructorVehiclesOut(
+        items=[_vehicle_to_out(v) for v in vehicles],
+        declared_categories=declared_categories,
+        category_vehicle_alerts=compute_category_vehicle_alerts(
+            declared_categories, vehicles
+        ),
+    )
+
+
+def create_vehicle(db: Session, user: User, data: VehicleIn) -> VehicleOut:
+    instructor = db.get(Instructor, user.id)
+    if instructor is None:
+        instructor = Instructor(user_id=user.id, verification_status="pendente")
+        db.add(instructor)
+        db.flush()
+
+    vehicle = Vehicle(
+        instructor_id=user.id,
+        type=data.type,
+        brand_model=data.brand_model,
+        year=data.year,
+        transmission=data.transmission,
+        dual_control=data.dual_control,
+        category=data.category or VEHICLE_TYPE_TO_CATEGORY[data.type],
+    )
+    db.add(vehicle)
+    db.commit()
+    db.refresh(vehicle)
+    return _vehicle_to_out(vehicle)
+
+
+def update_vehicle(
+    db: Session, user: User, vehicle_id: int, data: VehicleIn
+) -> VehicleOut:
+    vehicle = _get_owned_vehicle(db, user.id, vehicle_id)
+    vehicle.type = data.type
+    vehicle.brand_model = data.brand_model
+    vehicle.year = data.year
+    vehicle.transmission = data.transmission
+    vehicle.dual_control = data.dual_control
+    vehicle.category = data.category or VEHICLE_TYPE_TO_CATEGORY[data.type]
+    db.commit()
+    db.refresh(vehicle)
+    return _vehicle_to_out(vehicle)
+
+
+def delete_vehicle(db: Session, user: User, vehicle_id: int) -> None:
+    vehicle = _get_owned_vehicle(db, user.id, vehicle_id)
+    db.delete(vehicle)
+    db.commit()
