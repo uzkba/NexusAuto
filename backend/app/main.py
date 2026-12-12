@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.routers import (
+    admin_avaliacoes,
     auth,
     avaliacoes,
     catalogo,
@@ -36,3 +37,4 @@ app.include_router(notifications.router)
 app.include_router(students.router)
 app.include_router(auth.router)
 app.include_router(password_reset.router)
+app.include_router(admin_avaliacoes.router)

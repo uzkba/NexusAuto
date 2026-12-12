@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
+import { adminAvaliacoesRoutes } from "./features/admin_avaliacoes/routes";
 import { instructorsRoutes } from "./features/instructors/routes";
 import { studentsRoutes } from "./features/students/routes";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -11,6 +12,7 @@ export const router = createBrowserRouter([
         errorElement: <RouteError />,
         children: [
             { path: "/", element: <Navigate to="/instrutores" replace /> },
+            ...adminAvaliacoesRoutes,
             ...instructorsRoutes,
             ...studentsRoutes,
             ...authRoutes,
