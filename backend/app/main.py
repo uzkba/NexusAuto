@@ -8,6 +8,7 @@ from app.routers import (
     auth,
     avaliacoes,
     catalogo,
+    contatos,
     health,
     instrutores_me,
     instrutores_publico,
@@ -31,6 +32,7 @@ register_exception_handlers(app)
 app.include_router(health.router)
 app.include_router(catalogo.router)
 app.include_router(instrutores_me.router)
+app.include_router(contatos.router)
 app.include_router(instrutores_publico.router)
 app.include_router(avaliacoes.router)
 app.include_router(notifications.router)
