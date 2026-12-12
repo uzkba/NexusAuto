@@ -3,9 +3,11 @@ import { primaryBtnCls } from "./styles";
 
 export function SubmitButton({
     loading,
+    loadingLabel = "Criando conta...",
     children,
 }: {
     loading: boolean;
+    loadingLabel?: string;
     children: ReactNode;
 }) {
     return (
@@ -33,7 +35,7 @@ export function SubmitButton({
                     />
                 </svg>
             )}
-            {loading ? "Criando conta..." : children}
+            {loading ? loadingLabel : children}
         </button>
     );
 }
