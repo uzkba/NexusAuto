@@ -11,6 +11,7 @@ from app.routers import (
     instrutores_me,
     instrutores_publico,
     notifications,
+    password_reset,
     students,
 )
 
@@ -34,3 +35,4 @@ app.include_router(avaliacoes.router)
 app.include_router(notifications.router)
 app.include_router(students.router)
 app.include_router(auth.router)
+app.include_router(password_reset.router)
