@@ -2,9 +2,10 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from email_validator import validate_email
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Text, Uuid, func
 from sqlalchemy.dialects.postgresql import ARRAY, CITEXT
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.core.database import Base
 from app.enums.enum import StudentObjective, VehicleInterest
@@ -34,6 +35,11 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @validates("email")
+    def normalize_email(self, _key: str, address: str) -> str:
+        normalized = address.strip().lower()
+        return validate_email(normalized, check_deliverability=False).normalized
 
 
 class Student(Base):

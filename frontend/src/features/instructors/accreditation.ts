@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { BASE_URL } from "../../lib/api";
+import { apiFetch } from "../../lib/api";
 import { parseErrorResponse } from "./reviews";
 
 export interface AccreditationUploadOut {
@@ -13,8 +13,8 @@ export async function uploadAccreditationFile(
     const body = new FormData();
     body.append("file", file);
 
-    const res = await fetch(
-        `${BASE_URL}/instrutores/me/credenciamento/arquivo`,
+    const res = await apiFetch(
+        "/instrutores/me/credenciamento/arquivo",
         {
             method: "POST",
             // Sem Content-Type: o browser define o multipart com o boundary.

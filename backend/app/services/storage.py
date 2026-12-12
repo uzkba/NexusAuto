@@ -10,6 +10,7 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 MAX_SIZE = 5 * 1024 * 1024
+ACCREDITATION_DOWNLOAD_EXPIRES_IN = 300
 EXT_BY_MIME = {"application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png"}
 
 
@@ -20,6 +21,10 @@ class InvalidFileError(Exception):
 
 
 class StorageUnavailableError(Exception):
+    pass
+
+
+class StorageFileNotFoundError(Exception):
     pass
 
 
@@ -74,3 +79,28 @@ def delete_file(key: str) -> None:
     except (BotoCoreError, ClientError):
         # limpeza best-effort: não pode derrubar a requisição
         logger.warning("Falha ao apagar objeto %s do storage.", key, exc_info=True)
+
+
+def generate_accreditation_download_url(
+    key: str,
+    expires_in: int = ACCREDITATION_DOWNLOAD_EXPIRES_IN,
+) -> str:
+    if not settings.s3_bucket:
+        raise StorageUnavailableError
+
+    try:
+        client = _client()
+        client.head_object(Bucket=settings.s3_bucket, Key=key)
+        return client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": settings.s3_bucket, "Key": key},
+            ExpiresIn=expires_in,
+        )
+    except ClientError as exc:
+        error = exc.response.get("Error", {})
+        status_code = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+        if error.get("Code") in {"404", "NoSuchKey", "NotFound"} or status_code == 404:
+            raise StorageFileNotFoundError from None
+        raise StorageUnavailableError from None
+    except BotoCoreError:
+        raise StorageUnavailableError from None

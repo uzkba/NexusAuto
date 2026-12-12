@@ -103,8 +103,12 @@ def get_public_profile(
         availability=_availability(instructor.availability),
         vehicles=[
             VehicleOut(
-                type=v.type, brand_model=v.brand_model, year=v.year,
-                transmission=v.transmission, dual_control=v.dual_control,
+                id=v.id,
+                type=v.type,
+                brand_model=v.brand_model,
+                year=v.year,
+                transmission=v.transmission,
+                dual_control=v.dual_control,
                 category=v.category,
             )
             for v in sorted(instructor.vehicles, key=lambda v: v.id or 0)

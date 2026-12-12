@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SessionProvider } from "../../auth/SessionProvider";
 import type { InstrutorPerfil } from "../types";
 import InstructorProfilePage from "./InstructorProfilePage";
 
@@ -46,16 +47,18 @@ function renderPage() {
         defaultOptions: { queries: { retry: false } },
     });
     render(
-        <QueryClientProvider client={client}>
-            <MemoryRouter initialEntries={["/instrutores/abc"]}>
-                <Routes>
-                    <Route
-                        path="/instrutores/:id"
-                        element={<InstructorProfilePage />}
-                    />
-                </Routes>
-            </MemoryRouter>
-        </QueryClientProvider>,
+        <SessionProvider>
+            <QueryClientProvider client={client}>
+                <MemoryRouter initialEntries={["/instrutores/abc"]}>
+                    <Routes>
+                        <Route
+                            path="/instrutores/:id"
+                            element={<InstructorProfilePage />}
+                        />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        </SessionProvider>,
     );
 }
 
@@ -65,7 +68,7 @@ afterEach(() => {
 });
 
 describe("BL01 · perfil público do instrutor", () => {
-    it("exibe dados, selo de credenciamento verificado, média e telefone", async () => {
+    it("exibe dados, selo de credenciamento verificado, média e acesso ao contato", async () => {
         mockFetch(200, perfil);
         renderPage();
         expect(await screen.findByText("Carlos Mendes")).toBeTruthy();
@@ -77,7 +80,8 @@ describe("BL01 · perfil público do instrutor", () => {
         expect(screen.getByText("4,9")).toBeTruthy();
         expect(screen.getByText("Categoria B")).toBeTruthy();
         expect(screen.getByText("Disponibilidade informada")).toBeTruthy();
-        expect(screen.getByText("(83) 99999-0001")).toBeTruthy();
+        expect(screen.getByText("Entre para ver o contato")).toBeTruthy();
+        expect(screen.queryByText("(83) 99999-0001")).toBeNull();
     });
 
     it("pede login quando o telefone vem nulo", async () => {
@@ -110,6 +114,62 @@ describe("BL01 · perfil público do instrutor", () => {
         renderPage();
         expect(
             await screen.findByText("Instrutor não encontrado"),
+        ).toBeTruthy();
+    });
+
+    it("exibe diretamente os veículos cadastrados sem abas ocultas com todos os detalhes", async () => {
+        mockFetch(200, {
+            ...perfil,
+            vehicles: [
+                {
+                    id: 1,
+                    type: "carro",
+                    brand_model: "VW Polo 1.0",
+                    year: 2023,
+                    transmission: "manual",
+                    dual_control: true,
+                    category: "B",
+                },
+                {
+                    id: 2,
+                    type: "moto",
+                    brand_model: "Honda CG 160",
+                    year: 2022,
+                    transmission: "automatico",
+                    dual_control: false,
+                    category: "A",
+                },
+            ],
+        });
+        renderPage();
+
+        expect(
+            await screen.findByRole("heading", { name: "Veículos" }),
+        ).toBeTruthy();
+        expect(screen.queryByRole("tablist")).toBeNull();
+
+        expect(screen.getByText("Carro")).toBeTruthy();
+        expect(screen.getByText("VW Polo 1.0")).toBeTruthy();
+        expect(
+            screen.getByText("2023 · Manual · Duplo comando: Sim"),
+        ).toBeTruthy();
+
+        expect(screen.getByText("Moto")).toBeTruthy();
+        expect(screen.getByText("Honda CG 160")).toBeTruthy();
+        expect(
+            screen.getByText("2022 · Automático · Duplo comando: Não"),
+        ).toBeTruthy();
+
+        expect(screen.getByLabelText("Categoria B")).toBeTruthy();
+        expect(screen.getByLabelText("Categoria A")).toBeTruthy();
+    });
+
+    it("mostra estado vazio quando o instrutor não informou veículos", async () => {
+        mockFetch(200, { ...perfil, vehicles: [] });
+        renderPage();
+
+        expect(
+            await screen.findByText("Nenhum veículo informado."),
         ).toBeTruthy();
     });
 });
