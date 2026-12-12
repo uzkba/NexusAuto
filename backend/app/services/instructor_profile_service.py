@@ -10,17 +10,26 @@ from app.models import (
     InstructorCategory,
     TerrainType,
     User,
+    Vehicle,
 )
 from app.schemas.instructor_profile import (
+    VEHICLE_TYPE_TO_CATEGORY,
     InstructorProfileIn,
     InstructorProfileOut,
+    InstructorVehiclesOut,
     TerrainOut,
+    VehicleIn,
+    VehicleOut,
 )
 from app.schemas.instructor_public import CityOut
 from app.services import storage
 
 
 class ProfileNotFoundError(Exception):
+    pass
+
+
+class VehicleNotFoundError(Exception):
     pass
 
 
@@ -168,3 +177,79 @@ def attach_accreditation_file(
     if old_key and old_key != new_key:
         storage.delete_file(old_key)
     return submission
+
+
+def _vehicle_to_out(vehicle: Vehicle) -> VehicleOut:
+    return VehicleOut(
+        id=vehicle.id,
+        type=vehicle.type,
+        brand_model=vehicle.brand_model,
+        year=vehicle.year,
+        transmission=vehicle.transmission,
+        dual_control=vehicle.dual_control,
+        category=vehicle.category.strip(),
+    )
+
+
+def _get_owned_vehicle(db: Session, user_id: UUID, vehicle_id: int) -> Vehicle:
+    vehicle = db.scalars(
+        select(Vehicle).where(
+            Vehicle.id == vehicle_id,
+            Vehicle.instructor_id == user_id,
+        )
+    ).one_or_none()
+    if vehicle is None:
+        raise VehicleNotFoundError
+    return vehicle
+
+
+def list_vehicles(db: Session, user: User) -> InstructorVehiclesOut:
+    vehicles = db.scalars(
+        select(Vehicle)
+        .where(Vehicle.instructor_id == user.id)
+        .order_by(Vehicle.id.asc())
+    ).all()
+    return InstructorVehiclesOut(items=[_vehicle_to_out(v) for v in vehicles])
+
+
+def create_vehicle(db: Session, user: User, data: VehicleIn) -> VehicleOut:
+    instructor = db.get(Instructor, user.id)
+    if instructor is None:
+        instructor = Instructor(user_id=user.id, verification_status="pendente")
+        db.add(instructor)
+        db.flush()
+
+    vehicle = Vehicle(
+        instructor_id=user.id,
+        type=data.type,
+        brand_model=data.brand_model,
+        year=data.year,
+        transmission=data.transmission,
+        dual_control=data.dual_control,
+        category=data.category or VEHICLE_TYPE_TO_CATEGORY[data.type],
+    )
+    db.add(vehicle)
+    db.commit()
+    db.refresh(vehicle)
+    return _vehicle_to_out(vehicle)
+
+
+def update_vehicle(
+    db: Session, user: User, vehicle_id: int, data: VehicleIn
+) -> VehicleOut:
+    vehicle = _get_owned_vehicle(db, user.id, vehicle_id)
+    vehicle.type = data.type
+    vehicle.brand_model = data.brand_model
+    vehicle.year = data.year
+    vehicle.transmission = data.transmission
+    vehicle.dual_control = data.dual_control
+    vehicle.category = data.category or VEHICLE_TYPE_TO_CATEGORY[data.type]
+    db.commit()
+    db.refresh(vehicle)
+    return _vehicle_to_out(vehicle)
+
+
+def delete_vehicle(db: Session, user: User, vehicle_id: int) -> None:
+    vehicle = _get_owned_vehicle(db, user.id, vehicle_id)
+    db.delete(vehicle)
+    db.commit()

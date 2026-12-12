@@ -17,6 +17,7 @@ class AvailabilityOut(BaseModel):
 
 
 class VehicleOut(BaseModel):
+    id: int
     type: str
     brand_model: str
     year: int
