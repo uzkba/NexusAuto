@@ -14,6 +14,12 @@ def _normalize_email(value: str) -> str:
     return value.strip().lower()
 
 
+def validate_password_strength(value: str) -> str:
+    if not re.search(r"[A-Za-z]", value) or not re.search(r"\d", value):
+        raise ValueError("A senha deve ter letras e números.")
+    return value
+
+
 class RegisterRequest(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
@@ -37,9 +43,7 @@ class RegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def strong_enough(cls, v: str) -> str:
-        if not re.search(r"[A-Za-z]", v) or not re.search(r"\d", v):
-            raise ValueError("A senha deve ter letras e números.")
-        return v
+        return validate_password_strength(v)
 
     @field_validator("accepted_terms")
     @classmethod

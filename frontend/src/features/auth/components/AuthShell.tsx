@@ -7,8 +7,8 @@ import { Logo } from "./Logo";
 
 interface Props {
     role: Role;
-    children: ReactNode;
     title?: string;
+    children: ReactNode;
 }
 
 function MobileHeader() {
@@ -22,7 +22,7 @@ function MobileHeader() {
     );
 }
 
-export function AuthShell({ role, children, title = "Criar conta" }: Props) {
+export function AuthShell({ role, title = "Criar conta", children }: Props) {
     const { benefits } = CONTENT[role];
 
     return (

@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 7
     frontend_origin: str = "http://localhost:5173"
+    environment: str = "production"
 
     s3_endpoint_url: str = ""
     s3_access_key_id: str = ""

@@ -45,7 +45,7 @@ Abra o `.env` e preencha:
   python -c "import secrets; print(secrets.token_urlsafe(64))"
   ```
 
-Evite os caracteres `@ : / # % ?` na senha, pois quebram a URL. Os campos de bucket e e-mail podem ficar vazios por enquanto.
+Evite os caracteres `@ : / # % ?` na senha, pois quebram a URL. Os campos de bucket e e-mail podem ficar vazios por enquanto. Sem as credenciais do Resend, a recuperação de senha mostra o link no log do backend somente com `ENVIRONMENT=development`; em produção, configure `RESEND_API_KEY`, `EMAIL_FROM` e `ENVIRONMENT=production`.
 
 ## 3. Subir o banco (Docker)
 

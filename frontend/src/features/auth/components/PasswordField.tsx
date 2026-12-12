@@ -15,6 +15,7 @@ type Props = Omit<
 > & {
     value: string;
     showRules?: boolean;
+    label?: string;
 };
 
 function EyeIcon({ off }: { off: boolean }) {
@@ -36,7 +37,12 @@ function EyeIcon({ off }: { off: boolean }) {
     );
 }
 
-export function PasswordField({ value, showRules = true, ...props }: Props) {
+export function PasswordField({
+    value,
+    label = "Senha",
+    showRules = true,
+    ...props
+}: Props) {
     const [visible, setVisible] = useState(false);
 
     return (
@@ -44,7 +50,7 @@ export function PasswordField({ value, showRules = true, ...props }: Props) {
             <TextField
                 {...props}
                 value={value}
-                label="Senha"
+                label={label}
                 type={visible ? "text" : "password"}
                 trailing={
                     <button
