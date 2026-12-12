@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, BASE_URL } from "../../lib/api";
+import { ApiError, apiFetch } from "../../lib/api";
 import type { MyReviewStatus, ReviewOut, ReviewPayload } from "./types";
 
 export class ApiValidationError extends Error {
@@ -52,8 +52,8 @@ export async function getMinhaAvaliacao(
     instructorId: string,
     signal?: AbortSignal,
 ): Promise<MyReviewStatus | null> {
-    const res = await fetch(
-        `${BASE_URL}/instrutores/${instructorId}/avaliacoes/minha`,
+    const res = await apiFetch(
+        `/instrutores/${instructorId}/avaliacoes/minha`,
         {
             signal,
             headers: { Accept: "application/json" },
@@ -72,8 +72,8 @@ export async function createAvaliacao(
     instructorId: string,
     payload: ReviewPayload,
 ): Promise<ReviewOut> {
-    const res = await fetch(
-        `${BASE_URL}/instrutores/${instructorId}/avaliacoes`,
+    const res = await apiFetch(
+        `/instrutores/${instructorId}/avaliacoes`,
         {
             method: "POST",
             headers: {
@@ -91,8 +91,8 @@ export async function updateAvaliacao(
     instructorId: string,
     payload: ReviewPayload,
 ): Promise<ReviewOut> {
-    const res = await fetch(
-        `${BASE_URL}/instrutores/${instructorId}/avaliacoes/minha`,
+    const res = await apiFetch(
+        `/instrutores/${instructorId}/avaliacoes/minha`,
         {
             method: "PUT",
             headers: {
@@ -111,8 +111,8 @@ export async function denunciarAvaliacao(
     reviewId: number,
     reason: string,
 ): Promise<void> {
-    const res = await fetch(
-        `${BASE_URL}/instrutores/${instructorId}/avaliacoes/${reviewId}/denuncias`,
+    const res = await apiFetch(
+        `/instrutores/${instructorId}/avaliacoes/${reviewId}/denuncias`,
         {
             method: "POST",
             headers: { Accept: "application/json", "Content-Type": "application/json" },

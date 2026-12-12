@@ -1,4 +1,4 @@
-import { ApiError, BASE_URL, apiGet } from "../../lib/api";
+import { ApiError, apiFetch, apiGet } from "../../lib/api";
 import type { City, Objective, VehicleInterest } from "./schema";
 
 export type StudentProfile = {
@@ -33,7 +33,7 @@ export function searchCities(q: string, signal?: AbortSignal) {
 export async function saveStudentProfile(
   values: StudentProfilePayload,
 ): Promise<StudentProfile> {
-  const res = await fetch(`${BASE_URL}/students/me/profile`, {
+  const res = await apiFetch("/students/me/profile", {
     method: "PUT",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: JSON.stringify({

@@ -11,7 +11,7 @@ import { TermsCheckbox } from "../components/TermsCheckbox";
 import { TextField } from "../components/TextField";
 import { cardCls } from "../components/styles";
 
-const LOGIN_PATH = "/entrar"; // trocar quando a rota de login (07.3) existir
+const LOGIN_PATH = "/login";
 
 interface FormState {
     name: string;

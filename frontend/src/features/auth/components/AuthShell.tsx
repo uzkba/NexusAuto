@@ -8,6 +8,7 @@ import { Logo } from "./Logo";
 interface Props {
     role: Role;
     children: ReactNode;
+    title?: string;
 }
 
 function MobileHeader() {
@@ -21,7 +22,7 @@ function MobileHeader() {
     );
 }
 
-export function AuthShell({ role, children }: Props) {
+export function AuthShell({ role, children, title = "Criar conta" }: Props) {
     const { benefits } = CONTENT[role];
 
     return (
@@ -32,7 +33,7 @@ export function AuthShell({ role, children }: Props) {
                 <MobileHeader />
 
                 <main className="flex flex-1 justify-center px-5 pb-12 lg:items-center lg:py-12">
-                    <h1 className="sr-only lg:hidden">Criar conta</h1>
+                    <h1 className="sr-only lg:hidden">{title}</h1>
 
                     <div className="rise relative -mt-9 w-full max-w-md lg:mt-0 lg:max-w-115">
                         {children}
