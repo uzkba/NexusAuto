@@ -49,6 +49,7 @@ const errorTextCls = "mt-1.5 text-xs font-semibold text-danger";
 export interface VehicleFormProps {
     editingVehicle: InstructorVehicle | null;
     initialType?: VehicleType;
+    autoFocusBrandModel?: boolean;
     isSubmitting?: boolean;
     onSubmit: (payload: VehiclePayload) => Promise<unknown>;
     onCancelEdit?: () => void;
@@ -58,6 +59,7 @@ export interface VehicleFormProps {
 export function VehicleForm({
     editingVehicle,
     initialType,
+    autoFocusBrandModel = false,
     isSubmitting = false,
     onSubmit,
     onCancelEdit,
@@ -96,10 +98,10 @@ export function VehicleForm({
     const dualControlYesRef = useRef<HTMLInputElement | null>(null);
 
     useEffect(() => {
-        if (editingVehicle) {
+        if (editingVehicle || autoFocusBrandModel) {
             brandModelRef.current?.focus();
         }
-    }, [editingVehicle]);
+    }, [editingVehicle, autoFocusBrandModel]);
 
     const busy = isSubmitting || submittingLocal;
     const derivedCategory = type ? TYPE_TO_CATEGORY[type] : null;
@@ -193,7 +195,7 @@ export function VehicleForm({
         try {
             await onSubmit(result.payload);
             if (mode === "create") {
-                setType(initialType ?? "");
+                setType("");
                 setBrandModel("");
                 setYear("");
                 setTransmission("");

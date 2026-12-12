@@ -38,8 +38,17 @@ export interface VehiclePayload {
     dual_control: boolean;
 }
 
+export interface CategoryVehicleAlert {
+    code: "missing_vehicle_for_category";
+    category: "A" | "B";
+    missing_vehicle_type: VehicleType;
+    message: string;
+}
+
 export interface InstructorVehiclesResponse {
     items: InstructorVehicle[];
+    declared_categories?: ("A" | "B")[];
+    category_vehicle_alerts?: CategoryVehicleAlert[];
 }
 
 export interface ReviewItem {

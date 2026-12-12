@@ -13,8 +13,16 @@ import { setAccessToken } from "../../../lib/api";
 import type { AuthRole } from "../../auth/api";
 import LoginPage from "../../auth/pages/LoginPage";
 import { SessionContext, type SessionContextValue } from "../../auth/session";
-import type { InstructorVehicle } from "../types";
+import type { CategoryVehicleAlert, InstructorVehicle } from "../types";
 import InstructorVehiclesPage from "./InstructorVehiclesPage";
+
+const ALERT_B_MISSING_CARRO: CategoryVehicleAlert = {
+    code: "missing_vehicle_for_category",
+    category: "B",
+    missing_vehicle_type: "carro",
+    message:
+        "Você declarou a categoria B, mas ainda não cadastrou nenhum veículo do tipo carro.",
+};
 
 const CAR_VEHICLE: InstructorVehicle = {
     id: 1,
@@ -489,6 +497,129 @@ describe("InstructorVehiclesPage (11.1 · CRUD de veículos do instrutor)", () =
         expect(manageLink.getAttribute("href")).toBe("/instrutor/veiculos");
         expect(
             screen.getByRole("link", { name: "Buscar instrutores" }),
+        ).toBeTruthy();
+    });
+});
+
+describe("InstructorVehiclesPage (11.2 · Validação categoria x veículos)", () => {
+    it("exibe categorias declaradas, alerta para categoria B sem carro e pré-preenche o formulário pelo CTA", async () => {
+        const fetchMock = vi.fn().mockResolvedValue(
+            jsonResponse({
+                items: [MOTO_VEHICLE],
+                declared_categories: ["A", "B"],
+                category_vehicle_alerts: [ALERT_B_MISSING_CARRO],
+            }),
+        );
+        vi.stubGlobal("fetch", fetchMock);
+
+        renderVehiclesPage("instrutor");
+
+        expect(
+            await screen.findByText(ALERT_B_MISSING_CARRO.message),
+        ).toBeTruthy();
+        expect(
+            screen.getByText("Categorias declaradas no perfil:"),
+        ).toBeTruthy();
+
+        // Enter edit mode on moto first, then click quick-add CTA to verify it exits edit mode
+        fireEvent.click(
+            screen.getByRole("button", { name: "Editar Honda CG 160" }),
+        );
+        expect(
+            screen.getByRole("heading", { name: "Editar veículo" }),
+        ).toBeTruthy();
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Cadastrar carro" }),
+        );
+
+        expect(
+            screen.getByRole("heading", { name: "Cadastrar veículo" }),
+        ).toBeTruthy();
+        const typeSelect = screen.getByLabelText(/Tipo/i) as HTMLSelectElement;
+        expect(typeSelect.value).toBe("carro");
+
+        const brandInput = screen.getByLabelText(
+            /Marca\/Modelo/i,
+        ) as HTMLInputElement;
+        expect(brandInput.value).toBe("");
+        expect(document.activeElement).toBe(brandInput);
+    });
+
+    it("remove o alerta em tempo real ao cadastrar o carro faltante e reexibe ao removê-lo", async () => {
+        const fetchMock = vi
+            .fn()
+            // Initial load: category B declared, no carro -> alert active
+            .mockResolvedValueOnce(
+                jsonResponse({
+                    items: [],
+                    declared_categories: ["B"],
+                    category_vehicle_alerts: [ALERT_B_MISSING_CARRO],
+                }),
+            )
+            // POST carro
+            .mockResolvedValueOnce(jsonResponse(CAR_VEHICLE, 201))
+            // Refetch after POST: carro present -> alert cleared
+            .mockResolvedValueOnce(
+                jsonResponse({
+                    items: [CAR_VEHICLE],
+                    declared_categories: ["B"],
+                    category_vehicle_alerts: [],
+                }),
+            )
+            // DELETE carro
+            .mockResolvedValueOnce(new Response(null, { status: 204 }))
+            // Refetch after DELETE: no carro -> alert returns
+            .mockResolvedValueOnce(
+                jsonResponse({
+                    items: [],
+                    declared_categories: ["B"],
+                    category_vehicle_alerts: [ALERT_B_MISSING_CARRO],
+                }),
+            );
+        vi.stubGlobal("fetch", fetchMock);
+
+        renderVehiclesPage("instrutor");
+
+        // Alert is shown initially
+        expect(
+            await screen.findByText(ALERT_B_MISSING_CARRO.message),
+        ).toBeTruthy();
+
+        // Use quick CTA to pre-select carro and submit new carro
+        fireEvent.click(
+            screen.getByRole("button", { name: "Cadastrar carro" }),
+        );
+        fireEvent.change(screen.getByLabelText(/Marca\/Modelo/i), {
+            target: { value: "VW Polo 1.0" },
+        });
+        fireEvent.change(screen.getByLabelText(/Ano/i), {
+            target: { value: "2023" },
+        });
+        fireEvent.change(screen.getByLabelText(/Câmbio/i), {
+            target: { value: "manual" },
+        });
+        fireEvent.click(screen.getByRole("radio", { name: "Sim" }));
+        fireEvent.click(
+            screen.getByRole("button", { name: "Cadastrar veículo" }),
+        );
+
+        // Alert clears once carro is created
+        await waitFor(() => {
+            expect(screen.queryByText(ALERT_B_MISSING_CARRO.message)).toBeNull();
+        });
+        expect(screen.getByText("VW Polo 1.0")).toBeTruthy();
+
+        // Delete the only carro -> alert reappears immediately
+        fireEvent.click(
+            screen.getByRole("button", { name: "Remover VW Polo 1.0" }),
+        );
+        fireEvent.click(
+            screen.getByRole("button", { name: "Confirmar remoção" }),
+        );
+
+        expect(
+            await screen.findByText(ALERT_B_MISSING_CARRO.message),
         ).toBeTruthy();
     });
 });

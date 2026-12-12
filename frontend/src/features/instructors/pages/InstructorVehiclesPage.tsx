@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { ApiError } from "../../../lib/api";
 import { useAuth } from "../../auth/session";
+import { CategoryVehicleAlertBanner } from "../components/CategoryVehicleAlertBanner";
 import { PageFrame } from "../components/PageFrame";
 import { VehicleForm } from "../components/VehicleForm";
-import type { InstructorVehicle, VehiclePayload } from "../types";
+import type { InstructorVehicle, VehiclePayload, VehicleType } from "../types";
 import {
     useCreateVehicle,
     useDeleteVehicle,
@@ -66,6 +67,10 @@ export default function InstructorVehiclesPage() {
 
     const [editingVehicle, setEditingVehicle] =
         useState<InstructorVehicle | null>(null);
+    const [presetType, setPresetType] = useState<VehicleType | undefined>(
+        undefined,
+    );
+    const [presetToken, setPresetToken] = useState(0);
     const [confirmingDeleteId, setConfirmingDeleteId] = useState<number | null>(
         null,
     );
@@ -106,6 +111,8 @@ export default function InstructorVehiclesPage() {
     }
 
     const vehicles = vehiclesQuery.data?.items ?? [];
+    const declaredCategories = vehiclesQuery.data?.declared_categories ?? [];
+    const categoryAlerts = vehiclesQuery.data?.category_vehicle_alerts ?? [];
     const isSaving = createMutation.isPending || updateMutation.isPending;
 
     async function handleFormSubmit(payload: VehiclePayload) {
@@ -126,12 +133,23 @@ export default function InstructorVehiclesPage() {
             setEditingVehicle(null);
             setFeedback("Veículo atualizado com sucesso.");
         } else {
+            setPresetType(undefined);
             setFeedback("Veículo cadastrado com sucesso.");
         }
     }
 
+    function handleQuickAddVehicle(type: VehicleType) {
+        setEditingVehicle(null);
+        setConfirmingDeleteId(null);
+        setFeedback(null);
+        setDeleteError(null);
+        setPresetType(type);
+        setPresetToken((current) => current + 1);
+    }
+
     function handleStartEdit(vehicle: InstructorVehicle) {
         setEditingVehicle(vehicle);
+        setPresetType(undefined);
         setConfirmingDeleteId(null);
         setFeedback(null);
         setDeleteError(null);
@@ -190,6 +208,36 @@ export default function InstructorVehiclesPage() {
 
     return (
         <PageFrame title="Meus veículos" hero={hero}>
+            {declaredCategories.length > 0 && (
+                <section
+                    aria-label="Categorias declaradas no perfil"
+                    className="mb-6 flex flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-white px-5 py-3.5 shadow-sm"
+                >
+                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-soft">
+                        Categorias declaradas no perfil:
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                        {declaredCategories.map((category) => (
+                            <span
+                                key={category}
+                                className="rounded-full bg-ink px-3 py-1 text-xs font-bold text-accent"
+                            >
+                                Categoria {category}
+                            </span>
+                        ))}
+                    </div>
+                </section>
+            )}
+
+            {categoryAlerts.length > 0 && (
+                <div className="mb-6">
+                    <CategoryVehicleAlertBanner
+                        alerts={categoryAlerts}
+                        onQuickAddVehicle={handleQuickAddVehicle}
+                    />
+                </div>
+            )}
+
             <div className="mb-6 space-y-3" aria-live="polite">
                 {feedback && (
                     <p
@@ -215,8 +263,16 @@ export default function InstructorVehiclesPage() {
                     className="rounded-[28px] border border-line bg-white p-6 shadow-sm sm:p-7"
                 >
                     <VehicleForm
-                        key={editingVehicle ? `edit-${editingVehicle.id}` : "create"}
+                        key={
+                            editingVehicle
+                                ? `edit-${editingVehicle.id}`
+                                : `create-${presetToken}`
+                        }
                         editingVehicle={editingVehicle}
+                        initialType={editingVehicle ? undefined : presetType}
+                        autoFocusBrandModel={
+                            !editingVehicle && presetToken > 0 && Boolean(presetType)
+                        }
                         isSubmitting={isSaving}
                         onSubmit={handleFormSubmit}
                         onCancelEdit={handleCancelEdit}
