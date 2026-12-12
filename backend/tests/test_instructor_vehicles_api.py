@@ -70,7 +70,9 @@ def test_get_veiculos_sem_linha_em_instructors_retorna_lista_vazia(
     login_as(instrutor)
     r = client.get(URL)
     assert r.status_code == 200
-    assert r.json() == {"items": []}
+    assert r.json()["items"] == []
+    assert r.json()["declared_categories"] == []
+    assert r.json()["category_vehicle_alerts"] == []
     assert db.get(Instructor, instrutor.id) is None
 
 
@@ -142,7 +144,7 @@ def test_crud_completo_e_ordenacao_por_id(client, login_as, instrutor):
 
     listed = client.get(URL)
     assert listed.status_code == 200
-    assert listed.json() == {"items": [v1, v2]}
+    assert listed.json()["items"] == [v1, v2]
 
     # PUT atualiza todos os campos e recalcula category automaticamente (carro -> moto => A)
     updated = client.put(
@@ -173,7 +175,7 @@ def test_crud_completo_e_ordenacao_por_id(client, login_as, instrutor):
 
     after_delete = client.get(URL)
     assert after_delete.status_code == 200
-    assert after_delete.json() == {"items": [v2]}
+    assert after_delete.json()["items"] == [v2]
 
 
 @pytest.mark.parametrize(
@@ -376,7 +378,7 @@ def test_ownership_impede_ver_editar_ou_excluir_veiculo_de_outro_instrutor(
     vid = created["id"]
 
     login_as(outro_instrutor)
-    assert client.get(URL).json() == {"items": []}
+    assert client.get(URL).json()["items"] == []
 
     r_put = client.put(f"{URL}/{vid}", json=VALID_MOTO)
     assert r_put.status_code == 404

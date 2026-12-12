@@ -2,7 +2,7 @@ import re
 from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.instructor_public import CityOut
 
@@ -86,6 +86,13 @@ class InstructorProfileIn(BaseModel):
         return (v or "").strip() or None
 
 
+class CategoryVehicleAlertOut(BaseModel):
+    code: Literal["missing_vehicle_for_category"]
+    category: Literal["A", "B"]
+    missing_vehicle_type: VehicleType
+    message: str
+
+
 class InstructorProfileOut(BaseModel):
     display_name: str
     accreditation_number: str | None
@@ -96,6 +103,7 @@ class InstructorProfileOut(BaseModel):
     phone: str | None
     bio: str | None
     training_structure: str | None
+    category_vehicle_alerts: list[CategoryVehicleAlertOut] = Field(default_factory=list)
 
 
 class VehicleIn(BaseModel):
@@ -176,3 +184,5 @@ class VehicleOut(BaseModel):
 
 class InstructorVehiclesOut(BaseModel):
     items: list[VehicleOut]
+    declared_categories: list[Literal["A", "B"]] = Field(default_factory=list)
+    category_vehicle_alerts: list[CategoryVehicleAlertOut] = Field(default_factory=list)
