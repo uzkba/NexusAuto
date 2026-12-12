@@ -7,6 +7,11 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 TERMS_VERSION = "2026-12"  # mude quando os termos forem atualizados
 
 PublicRole = Literal["aluno", "instrutor"]
+UserRole = Literal["aluno", "instrutor", "admin"]
+
+
+def _normalize_email(value: str) -> str:
+    return value.strip().lower()
 
 
 def validate_password_strength(value: str) -> str:
@@ -33,7 +38,7 @@ class RegisterRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def normalize_email(cls, v: str) -> str:
-        return v.strip().lower()
+        return _normalize_email(v)
 
     @field_validator("password")
     @classmethod
@@ -55,3 +60,26 @@ class RegisterResponse(BaseModel):
     name: str
     email: str
     role: PublicRole
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return _normalize_email(v)
+
+
+class AuthUser(BaseModel):
+    id: uuid.UUID
+    name: str
+    email: str
+    role: UserRole
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: AuthUser

@@ -14,6 +14,7 @@ type Props = Omit<
     "type" | "label" | "trailing" | "hint"
 > & {
     value: string;
+    showRules?: boolean;
     label?: string;
 };
 
@@ -36,7 +37,12 @@ function EyeIcon({ off }: { off: boolean }) {
     );
 }
 
-export function PasswordField({ value, label = "Senha", ...props }: Props) {
+export function PasswordField({
+    value,
+    label = "Senha",
+    showRules = true,
+    ...props
+}: Props) {
     const [visible, setVisible] = useState(false);
 
     return (
@@ -58,46 +64,48 @@ export function PasswordField({ value, label = "Senha", ...props }: Props) {
                     </button>
                 }
             />
-            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                {RULES.map((r) => {
-                    const ok = r.ok(value);
-                    return (
-                        <li
-                            key={r.label}
-                            className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${
-                                ok ? "text-ok" : "text-muted"
-                            }`}
-                        >
-                            <svg
-                                viewBox="0 0 16 16"
-                                className="h-3.5 w-3.5"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                aria-hidden
+            {showRules && (
+                <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                    {RULES.map((r) => {
+                        const ok = r.ok(value);
+                        return (
+                            <li
+                                key={r.label}
+                                className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${
+                                    ok ? "text-ok" : "text-muted"
+                                }`}
                             >
-                                {ok ? (
-                                    <path d="M3 8.5l3.2 3L13 4.5" />
-                                ) : (
-                                    <circle
-                                        cx="8"
-                                        cy="8"
-                                        r="2"
-                                        fill="currentColor"
-                                        stroke="none"
-                                    />
-                                )}
-                            </svg>
-                            <span className="sr-only">
-                                {ok ? "Atendido: " : "Pendente: "}
-                            </span>
-                            {r.label}
-                        </li>
-                    );
-                })}
-            </ul>
+                                <svg
+                                    viewBox="0 0 16 16"
+                                    className="h-3.5 w-3.5"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden
+                                >
+                                    {ok ? (
+                                        <path d="M3 8.5l3.2 3L13 4.5" />
+                                    ) : (
+                                        <circle
+                                            cx="8"
+                                            cy="8"
+                                            r="2"
+                                            fill="currentColor"
+                                            stroke="none"
+                                        />
+                                    )}
+                                </svg>
+                                <span className="sr-only">
+                                    {ok ? "Atendido: " : "Pendente: "}
+                                </span>
+                                {r.label}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
         </div>
     );
 }
