@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.routers import (
+    admin_credenciamentos,
     auth,
     avaliacoes,
     catalogo,
@@ -28,6 +29,7 @@ app.add_middleware(
 register_exception_handlers(app)
 
 app.include_router(health.router)
+app.include_router(admin_credenciamentos.router)
 app.include_router(catalogo.router)
 app.include_router(instrutores_me.router)
 app.include_router(instrutores_publico.router)
