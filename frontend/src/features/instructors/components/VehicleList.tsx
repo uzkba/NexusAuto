@@ -39,40 +39,60 @@ const Carro = () => (
     </svg>
 );
 
+const VEHICLE_TYPE_LABEL: Record<string, string> = {
+    carro: "Carro",
+    moto: "Moto",
+};
+
 export function VehicleList({ vehicles }: { vehicles: Vehicle[] }) {
     if (vehicles.length === 0) {
         return <p className="text-sm text-muted">Nenhum veículo informado.</p>;
     }
     return (
         <ul className="grid gap-3 sm:grid-cols-2">
-            {vehicles.map((v) => (
-                <li
-                    key={`${v.brand_model}-${v.year}`}
-                    className="flex items-center gap-3.5 rounded-[22px] bg-white p-4 ring-1 ring-line md:bg-cream md:ring-0"
-                >
-                    <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-cream">
-                        {v.type === "moto" ? <Moto /> : <Carro />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                        <p className="truncate text-[15px] font-bold">
-                            {v.brand_model}
-                        </p>
-                        <p className="text-[13px] text-muted">
-                            {v.year} ·{" "}
-                            {v.transmission === "manual"
-                                ? "manual"
-                                : "automático"}
-                            {v.dual_control && " · dup. comando"}
-                        </p>
-                    </div>
-                    <span
-                        aria-label={`Categoria ${v.category}`}
-                        className="rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-accent"
+            {vehicles.map((v, index) => {
+                const normalizedType = v.type.toLowerCase();
+                const typeLabel =
+                    VEHICLE_TYPE_LABEL[normalizedType] ?? v.type;
+
+                return (
+                    <li
+                        key={
+                            v.id ??
+                            `${v.type}-${v.brand_model}-${v.year}-${index}`
+                        }
+                        className="flex items-center gap-3.5 rounded-[22px] bg-white p-4 ring-1 ring-line md:bg-cream md:ring-0"
                     >
-                        {v.category}
-                    </span>
-                </li>
-            ))}
+                        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-cream md:bg-white">
+                            {normalizedType === "moto" ? <Moto /> : <Carro />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">
+                                {typeLabel}
+                            </p>
+                            <p className="truncate text-[15px] font-bold">
+                                {v.brand_model}
+                            </p>
+                            <p className="text-[13px] text-muted">
+                                {v.year} ·{" "}
+                                {v.transmission === "manual"
+                                    ? "Manual"
+                                    : "Automático"}{" "}
+                                ·{" "}
+                                {v.dual_control
+                                    ? "Duplo comando: Sim"
+                                    : "Duplo comando: Não"}
+                            </p>
+                        </div>
+                        <span
+                            aria-label={`Categoria ${v.category}`}
+                            className="rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-accent"
+                        >
+                            {v.category}
+                        </span>
+                    </li>
+                );
+            })}
         </ul>
     );
 }

@@ -99,9 +99,21 @@ export default function LoginPage() {
                         Perfil: {ROLE_LABEL[user.role]}
                     </p>
 
+                    {user.role === "instrutor" && (
+                        <Link
+                            to="/instrutor/veiculos"
+                            className={`${primaryBtnCls} mt-6`}
+                        >
+                            Gerenciar veículos
+                        </Link>
+                    )}
                     <Link
                         to="/instrutores"
-                        className={`${primaryBtnCls} mt-6`}
+                        className={
+                            user.role === "instrutor"
+                                ? "mt-3 flex h-12 w-full items-center justify-center rounded-2xl border border-sand bg-white text-sm font-extrabold text-ink transition hover:bg-cream focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/30"
+                                : `${primaryBtnCls} mt-6`
+                        }
                     >
                         Buscar instrutores
                     </Link>
